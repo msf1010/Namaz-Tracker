@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Color x:Key="WindowBackgroundColor">#11161C</Color>
+    <SolidColorBrush x:Key="WindowBackground" Color="#11161C"/>
+    <SolidColorBrush x:Key="Surface" Color="#1A2129"/>
+    <SolidColorBrush x:Key="SurfaceMuted" Color="#232C36"/>
+    <SolidColorBrush x:Key="SurfaceHover" Color="#2C3742"/>
+    <SolidColorBrush x:Key="SurfaceSunken" Color="#151B22"/>
+    <SolidColorBrush x:Key="Line" Color="#2B3540"/>
+    <SolidColorBrush x:Key="LineStrong" Color="#3C4854"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#F2F5F8"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#A6B2BF"/>
+    <SolidColorBrush x:Key="TextTertiary" Color="#7C8794"/>
+    <SolidColorBrush x:Key="Accent" Color="#2DD4BF"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#5CE3D1"/>
+    <SolidColorBrush x:Key="AccentPressed" Color="#99F0E3"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#143B38"/>
+    <SolidColorBrush x:Key="AccentSoftBorder" Color="#1F5A55"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#062521"/>
+    <SolidColorBrush x:Key="Success" Color="#4ADE80"/>
+    <SolidColorBrush x:Key="SuccessSoft" Color="#163427"/>
+    <SolidColorBrush x:Key="Warning" Color="#FBBF24"/>
+    <SolidColorBrush x:Key="WarningSoft" Color="#3A2C12"/>
+    <SolidColorBrush x:Key="Danger" Color="#F87171"/>
+    <SolidColorBrush x:Key="DangerSoft" Color="#3B1E20"/>
+    <SolidColorBrush x:Key="Info" Color="#93B4FF"/>
+    <SolidColorBrush x:Key="InfoSoft" Color="#1C2A47"/>
+    <SolidColorBrush x:Key="Unknown" Color="#8D99A6"/>
+    <SolidColorBrush x:Key="UnknownSoft" Color="#242C35"/>
+    <SolidColorBrush x:Key="Overlay" Color="#99000000"/>
+    <SolidColorBrush x:Key="ChromeHover" Color="#18FFFFFF"/>
+    <SolidColorBrush x:Key="ChromePressed" Color="#28FFFFFF"/>
+    <SolidColorBrush x:Key="CloseHover" Color="#C42B1C"/>
+    <SolidColorBrush x:Key="Shadow" Color="#66000000"/>
+</ResourceDictionary>

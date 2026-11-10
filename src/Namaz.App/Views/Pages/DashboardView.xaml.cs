@@ -1,0 +1,345 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Namaz.App.Infrastructure;
+using Namaz.App.Services;
+using Namaz.App.Views.Dialogs;
+using Namaz.Core.Calculation;
+using Namaz.Core.Domain;
+
+namespace Namaz.App.Views.Pages;
+
+public partial class DashboardView : UserControl, IPageView
+{
+    private readonly AppServices _services;
+    private readonly ShellWindow _shell;
+
+    public DashboardView(AppServices services, ShellWindow shell)
+    {
+        _services = services;
+        _shell = shell;
+        InitializeComponent();
+
+        ThemeManager.ThemeApplied += OnThemeApplied;
+        Refresh();
+    }
+
+    private void OnThemeApplied(object? sender, EventArgs e) => Refresh();
+
+    public void Refresh()
+    {
+        var today = _services.Schedule.TodayDate;
+        var location = _services.Location;
+        var times = _services.Schedule.Today;
+        var hasLocation = location is not null && times is not null;
+
+        GreetingText.Text = Greeting();
+        DateText.Text = today.ToString("dddd, d MMMM yyyy");
+        LocationText.Text = location?.DisplayName ?? "No location set";
+
+        LocationPrompt.Visibility = hasLocation ? Visibility.Collapsed : Visibility.Visible;
+        MainGrid.Visibility = hasLocation ? Visibility.Visible : Visibility.Collapsed;
+        TodaySectionHeader.Visibility = hasLocation ? Visibility.Visible : Visibility.Collapsed;
+        PrayerCards.Visibility = hasLocation ? Visibility.Visible : Visibility.Collapsed;
+        CalculationNote.Visibility = hasLocation ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!hasLocation)
+        {
+            AttentionCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var records = _services.Schedule.GetDay(today);
+        var next = _services.Schedule.NextPrayer;
+        if (next is not null)
+        {
+            NextCaption.Text = next.IsTomorrow ? "NEXT PRAYER · TOMORROW" : "NEXT PRAYER";
+            NextName.Text = next.Prayer.ToDisplayName();
+            NextArabic.Text = next.Prayer.ToArabicName();
+            NextTime.Text = PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat);
+            var remaining = next.Time - _services.Now;
+            NextCountdown.Text = remaining <= TimeSpan.Zero
+                ? "The time has arrived"
+                : $"in {PrayerScheduleService.FormatCountdown(remaining)}";
+            NextDetail.Text = $"{next.Time:dddd} at {PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)}";
+            TomorrowPill.Visibility = next.IsTomorrow ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        SunriseText.Text = PrayerScheduleService.FormatTime(times!.Sunrise, _services.Settings.ClockFormat);
+
+        var obligatory = records.Where(r => r.Prayer.IsObligatory()).ToList();
+        var prayed = obligatory.Count(r => r.Status == PrayerStatus.Prayed);
+        var missed = obligatory.Count(r => r.Status == PrayerStatus.Missed);
+        var excused = obligatory.Count(r => r.Status == PrayerStatus.Excused);
+        var pending = obligatory.Count(r => r.Status == PrayerStatus.Pending);
+        var unknown = obligatory.Count(r => r.Status == PrayerStatus.Unknown);
+
+        ProgressCount.Text = $"{prayed} of 5";
+        ProgressPercent.Text = $"{Math.Round(prayed * 100.0 / 5)}%";
+        ProgressSummary.Text = $"{prayed} prayed · {pending + unknown} awaiting · {missed} missed · {excused} excused";
+        ReminderSummary.Text = _services.Settings.RemindersPaused || !_services.Settings.RemindersEnabled
+            ? "Reminders are paused"
+            : $"Reminders active · every {_services.Settings.ReminderIntervalMinutes} min";
+
+        ProgressSegments.ItemsSource = obligatory
+            .OrderBy(r => r.Prayer)
+            .Select(r => new SegmentVm(FillFor(r)))
+            .ToList();
+
+        var now = _services.Now;
+        PrayerCards.ItemsSource = records
+            .OrderBy(r => r.Prayer.DisplayOrder())
+            .Select(r => new PrayerCardVm(r, _services, now))
+            .ToList();
+
+        TodaySubtitle.Text = $"{prayed} confirmed · {missed} missed · {excused} excused · {pending + unknown} awaiting";
+
+        var attention = _services.UnresolvedForAttention()
+            .Where(o => o.LocalDate < today)
+            .ToList();
+        if (attention.Count > 0)
+        {
+            AttentionCard.Visibility = Visibility.Visible;
+            AttentionHint.Text =
+                "These prayers are still unrecorded. Silence is never treated as a missed prayer — update them whenever you can.";
+            AttentionList.ItemsSource = attention.Select(o => new AttentionItemVm(o)).ToList();
+        }
+        else
+        {
+            AttentionCard.Visibility = Visibility.Collapsed;
+            AttentionList.ItemsSource = null;
+        }
+
+        var method = CalculationMethodCatalog.Get(_services.Settings.CalculationMethodId);
+        var madhab = _services.Settings.AsrMadhab == AsrMadhab.Hanafi ? "Hanafi" : "Shafi'i / standard";
+        var highLatitude = times.HighLatitudeAdjusted
+            ? " · high-latitude adjustment applied"
+            : times.ExtremeLatitudeEstimated
+                ? " · extreme latitude: estimated schedule"
+                : string.Empty;
+        CalculationNote.Text =
+            $"Calculated locally with {method.Name} · Asr {madhab} · {location!.DisplayName} · {location.CoordinatesText}{highLatitude}";
+    }
+
+    private string Greeting()
+    {
+        var hour = TimeZoneInfo.ConvertTime(_services.Now, _services.Schedule.Zone).Hour;
+        return hour switch
+        {
+            >= 4 and < 12 => "Assalamu alaikum · good morning",
+            >= 12 and < 17 => "Assalamu alaikum · good afternoon",
+            >= 17 and < 22 => "Assalamu alaikum · good evening",
+            _ => "Assalamu alaikum"
+        };
+    }
+
+    private Brush FillFor(PrayerOccurrence occurrence)
+    {
+        return occurrence.Status switch
+        {
+            PrayerStatus.Prayed => Resource("Success"),
+            PrayerStatus.Missed => Resource("Danger"),
+            PrayerStatus.Excused => Resource("Info"),
+            PrayerStatus.Pending => Resource("Warning"),
+            _ => Resource("LineStrong")
+        };
+    }
+
+    private static Brush Resource(string key) => (Brush)Application.Current.FindResource(key);
+
+    private async void Prayed_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerCardVm vm })
+        {
+            var retroactive = vm.Occurrence.LocalDate < _services.Schedule.TodayDate;
+            await _services.MarkPrayedAsync(vm.Occurrence, retroactive);
+            Refresh();
+        }
+    }
+
+    private void EditCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerCardVm vm })
+        {
+            EditOccurrence(vm.Occurrence);
+        }
+    }
+
+    private void EditOccurrence(PrayerOccurrence occurrence)
+    {
+        var dialog = PrayerEditDialog.Create(Window.GetWindow(this), occurrence);
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        _services.MarkStatus(occurrence, dialog.SelectedStatus, dialog.Notes,
+            retroactive: occurrence.LocalDate < _services.Schedule.TodayDate,
+            confirmedAt: dialog.ConfirmedAt);
+        Refresh();
+    }
+
+    private void AttentionPrayed_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerOccurrence occurrence })
+        {
+            _services.MarkStatus(occurrence, PrayerStatus.Prayed, retroactive: true);
+            Refresh();
+        }
+    }
+
+    private void AttentionMissed_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerOccurrence occurrence })
+        {
+            _services.MarkStatus(occurrence, PrayerStatus.Missed, retroactive: true);
+            Refresh();
+        }
+    }
+
+    private void AttentionExcused_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerOccurrence occurrence })
+        {
+            _services.MarkStatus(occurrence, PrayerStatus.Excused, retroactive: true);
+            Refresh();
+        }
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e) => _shell.OpenSettings("general");
+
+    private void OpenHistory_Click(object sender, RoutedEventArgs e) => _shell.NavigateTo("history");
+
+    private void OpenTodayHistory_Click(object sender, RoutedEventArgs e) => _shell.OpenTodayHistory();
+
+    private void ChooseLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = LocationPickerDialog.Create(Window.GetWindow(this));
+        if (dialog.ShowDialog() == true && dialog.Result is { } location)
+        {
+            _services.ActivateLocation(location);
+            Refresh();
+        }
+    }
+
+    private async void RefreshLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var window = Window.GetWindow(this);
+        var result = await _services.LocationDetection.DetectWindowsLocationAsync();
+        if (!result.Success || result.Location is null)
+        {
+            MessageDialog.Show(window, "Windows location unavailable",
+                (result.Error ?? "Location could not be determined.") +
+                "\n\nYou can search for your city or use IP-based detection in Settings → Location.", "OK");
+            return;
+        }
+
+        _services.ActivateLocation(result.Location);
+        Refresh();
+    }
+
+    private async void UseWindowsLocation_Click(object sender, RoutedEventArgs e) => await DetectWindowsAsync();
+
+    private async Task DetectWindowsAsync()
+    {
+        var window = Window.GetWindow(this);
+        var result = await _services.LocationDetection.DetectWindowsLocationAsync();
+        if (!result.Success || result.Location is null)
+        {
+            MessageDialog.Show(window, "Windows location unavailable",
+                (result.Error ?? "Location could not be determined.") +
+                "\n\nYou can search for your city in Settings → Location.", "OK");
+            return;
+        }
+
+        _services.ActivateLocation(result.Location);
+        Refresh();
+    }
+
+    public sealed class PrayerCardVm
+    {
+        public PrayerCardVm(PrayerOccurrence occurrence, AppServices services, DateTimeOffset now)
+        {
+            Occurrence = occurrence;
+            Name = occurrence.Prayer.ToDisplayName();
+            Arabic = occurrence.Prayer.ToArabicName();
+            TimeText = PrayerScheduleService.FormatTime(occurrence.Scheduled, services.Settings.ClockFormat);
+            StatusText = occurrence.Status.ToDisplayName();
+            StatusBackground = Resource(occurrence.Status switch
+            {
+                PrayerStatus.Prayed => "SuccessSoft",
+                PrayerStatus.Missed => "DangerSoft",
+                PrayerStatus.Excused => "InfoSoft",
+                PrayerStatus.Pending => "WarningSoft",
+                _ => "UnknownSoft"
+            });
+            StatusForeground = Resource(occurrence.Status switch
+            {
+                PrayerStatus.Prayed => "Success",
+                PrayerStatus.Missed => "Danger",
+                PrayerStatus.Excused => "Info",
+                PrayerStatus.Pending => "Warning",
+                _ => "Unknown"
+            });
+
+            Detail = occurrence.Status switch
+            {
+                PrayerStatus.Prayed when occurrence.ConfirmedAt is { } confirmed =>
+                    "Confirmed " + PrayerScheduleService.FormatTime(
+                        confirmed.ToOffset(occurrence.Scheduled.Offset), services.Settings.ClockFormat),
+                PrayerStatus.Missed => "Marked as missed",
+                PrayerStatus.Excused => "Marked as excused",
+                PrayerStatus.Pending => "Not yet prayed",
+                _ => occurrence.Scheduled <= now ? "Awaiting your update" : "Not due yet"
+            };
+
+            if (!string.IsNullOrWhiteSpace(occurrence.Notes))
+            {
+                Detail += " · " + occurrence.Notes;
+            }
+
+            PrayedButtonVisibility = occurrence.Status.IsResolved() ? Visibility.Collapsed : Visibility.Visible;
+            OptionalNote = occurrence.Prayer.IsObligatory()
+                ? string.Empty
+                : "Optional night prayer · never reminded";
+            OptionalNoteVisibility = occurrence.Prayer.IsObligatory()
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        }
+
+        public PrayerOccurrence Occurrence { get; }
+        public string Name { get; }
+        public string Arabic { get; }
+        public string TimeText { get; }
+        public string StatusText { get; }
+        public string Detail { get; }
+        public string OptionalNote { get; }
+        public Brush StatusBackground { get; }
+        public Brush StatusForeground { get; }
+        public Visibility PrayedButtonVisibility { get; }
+        public Visibility OptionalNoteVisibility { get; }
+    }
+
+    public sealed class SegmentVm
+    {
+        public SegmentVm(Brush fill) => Fill = fill;
+
+        public Brush Fill { get; }
+    }
+
+    public sealed class AttentionItemVm
+    {
+        public AttentionItemVm(PrayerOccurrence occurrence)
+        {
+            Occurrence = occurrence;
+            DateText = occurrence.LocalDate.ToString("ddd, d MMM");
+            PrayerName = occurrence.Prayer.ToDisplayName();
+            Detail = $"Scheduled {occurrence.Scheduled:HH:mm} · {occurrence.Status.ToDisplayName()}";
+        }
+
+        public PrayerOccurrence Occurrence { get; }
+        public string DateText { get; }
+        public string PrayerName { get; }
+        public string Detail { get; }
+    }
+}

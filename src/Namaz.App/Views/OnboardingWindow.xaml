@@ -1,0 +1,234 @@
+<Window x:Class="Namaz.App.Views.OnboardingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="860" Height="620"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True" TextOptions.TextFormattingMode="Ideal"
+        UseLayoutRounding="True">
+
+    <Border Background="{DynamicResource Surface}" CornerRadius="18"
+            BorderBrush="{DynamicResource Line}" BorderThickness="1"
+            Margin="20">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="36" ShadowDepth="8" Opacity="0.35" Color="#000000"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Brand panel -->
+            <Border Grid.Column="0" Background="{DynamicResource Accent}" CornerRadius="17,0,0,17">
+                <Grid>
+                    <TextBlock Text="صلاة" FontSize="150" Foreground="{DynamicResource OnAccent}" Opacity="0.12"
+                               HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-34"/>
+                    <StackPanel Margin="30,34,30,30">
+                        <Image Source="pack://application:,,,/Namaz;component/Assets/namaz.ico"
+                               Width="58" Height="58" RenderOptions.BitmapScalingMode="HighQuality"
+                               HorizontalAlignment="Left"/>
+                        <TextBlock Text="Namaz" FontSize="30" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource OnAccent}" Margin="0,16,0,0"/>
+                        <TextBlock Text="A quiet, local prayer companion for Windows."
+                                   FontSize="14" Foreground="{DynamicResource OnAccent}" Opacity="0.9"
+                                   TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+                        <Border Height="1" Background="{DynamicResource OnAccent}" Opacity="0.22" Margin="0,26,0,22"/>
+
+                        <StackPanel>
+                            <TextBlock Text="•  No account and no cloud" Foreground="{DynamicResource OnAccent}"
+                                       FontSize="12.5" Margin="0,0,0,10"/>
+                            <TextBlock Text="•  Unrecorded stays unknown" Foreground="{DynamicResource OnAccent}"
+                                       FontSize="12.5" Margin="0,0,0,10"/>
+                            <TextBlock Text="•  History keeps its original times" Foreground="{DynamicResource OnAccent}"
+                                       FontSize="12.5" Margin="0,0,0,10"/>
+                            <TextBlock Text="•  Reminders survive a closed dashboard" Foreground="{DynamicResource OnAccent}"
+                                       FontSize="12.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Steps -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="32,26,26,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="Dot1" Width="22" Height="4" CornerRadius="2" Background="{DynamicResource Accent}"/>
+                        <Border x:Name="Dot2" Width="22" Height="4" CornerRadius="2" Background="{DynamicResource Line}"
+                                Margin="5,0"/>
+                        <Border x:Name="Dot3" Width="22" Height="4" CornerRadius="2" Background="{DynamicResource Line}"/>
+                        <TextBlock x:Name="StepLabel" Text="STEP 1 OF 3" Style="{StaticResource Caption}"
+                                   Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Style="{StaticResource TitleBarButton}" AutomationProperties.Name="Close setup"
+                            Width="34" Height="34"
+                            HorizontalAlignment="Right" Click="Close_Click" ToolTip="Close setup">
+                        <TextBlock Text="&#xE8BB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
+                    </Button>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Margin="32,18,32,0">
+                    <Grid>
+                        <!-- Step 1 -->
+                        <StackPanel x:Name="StepWelcome">
+                            <TextBlock Text="Bismillah. Let's set things up."
+                                       TextWrapping="Wrap" FontSize="27" FontWeight="SemiBold"/>
+                            <TextBlock Text="Namaz keeps a simple, honest record of your five daily prayers and reminds you gently when the time arrives."
+                                       Style="{StaticResource Body}" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0"/>
+
+                            <Border Style="{StaticResource SunkenCard}" Margin="0,22,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="What this app believes" FontSize="13.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Not recording a prayer is not the same as missing it. Silence stays unknown until you decide otherwise. When you travel, old records keep the location and times they were created with."
+                                               Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SunkenCard}" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Private by default" FontSize="13.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="All data is stored locally on this PC. There are no accounts, no analytics, and no syncing. The only optional network request is IP-based location, and only if you choose it."
+                                               Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Step 2 -->
+                        <StackPanel x:Name="StepLocation" Visibility="Collapsed">
+                            <TextBlock Text="Where are you praying?" FontSize="27" FontWeight="SemiBold"/>
+                            <TextBlock Text="Prayer times need coordinates and a timezone. You can save more than one location and switch when you travel."
+                                       Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+
+                            <Border Style="{StaticResource SunkenCard}" Margin="0,20,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="LocationNameText" Text="No location selected"
+                                                   FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="LocationDetailText" Style="{StaticResource Caption}"
+                                                   Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Search for my city" Style="{StaticResource PrimaryButton}"
+                                                Click="ChooseCity_Click"/>
+                                        <Button x:Name="WindowsLocationButton" Content="Use Windows location"
+                                                Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                                                Click="WindowsLocation_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button x:Name="IpLocationButton" Content="Use approximate IP location"
+                                        Style="{StaticResource GhostButton}" Padding="0,3" Click="IpLocation_Click"/>
+                            </StackPanel>
+                            <TextBlock x:Name="LocationErrorText" Style="{StaticResource Caption}"
+                                       Foreground="{DynamicResource Danger}" TextWrapping="Wrap"
+                                       Visibility="Collapsed" Margin="0,8,0,0"/>
+                            <TextBlock Text="Windows location is requested through Windows itself and stays on this device. IP lookup is approximate, is sent only when you press the button, and can be skipped."
+                                       Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        </StackPanel>
+
+                        <!-- Step 3 -->
+                        <StackPanel x:Name="StepCalculation" Visibility="Collapsed">
+                            <TextBlock Text="Calculation and reminders" FontSize="27" FontWeight="SemiBold"/>
+                            <TextBlock Text="Choose the convention your community follows. You can refine angles, offsets and reminder behaviour later in Settings."
+                                       Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+
+                            <Grid Margin="0,20,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="260"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Calculation method" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="MethodText" Style="{StaticResource Caption}"
+                                               TextWrapping="Wrap" Margin="0,3,20,0"/>
+                                </StackPanel>
+                                <ComboBox x:Name="MethodBox" Grid.Column="1" VerticalAlignment="Center"
+                                          SelectionChanged="Method_SelectionChanged"/>
+                            </Grid>
+
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Asr calculation" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Hanafi uses a shadow factor of two." Style="{StaticResource Caption}"/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Background="{DynamicResource SurfaceMuted}" CornerRadius="9"
+                                        Padding="3" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="MadhabShafii" GroupName="OnboardingMadhab"
+                                                     Content="Shafi'i / standard" Style="{StaticResource Segment}"
+                                                     Checked="Method_SelectionChanged"/>
+                                        <RadioButton x:Name="MadhabHanafi" GroupName="OnboardingMadhab"
+                                                     Content="Hanafi" Style="{StaticResource Segment}"
+                                                     Checked="Method_SelectionChanged"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Prayer reminders" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="A gentle popup when each prayer becomes due." Style="{StaticResource Caption}"/>
+                                </StackPanel>
+                                <ToggleButton x:Name="RemindersToggle" Grid.Column="1" Style="{StaticResource Switch}"
+                                              VerticalAlignment="Center" IsChecked="True"/>
+                            </Grid>
+
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Start with Windows" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Keeps reminders working after a restart." Style="{StaticResource Caption}"/>
+                                </StackPanel>
+                                <ToggleButton x:Name="StartWithWindowsToggle" Grid.Column="1"
+                                              Style="{StaticResource Switch}" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <Border Style="{StaticResource SunkenCard}" Background="{DynamicResource AccentSoft}"
+                                    BorderBrush="{DynamicResource AccentSoftBorder}" Margin="0,20,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="TODAY, WITH THESE CHOICES" Style="{StaticResource Caption}"
+                                               Foreground="{DynamicResource Accent}"/>
+                                    <TextBlock x:Name="PreviewText" Style="{StaticResource Body}" Margin="0,5,0,0"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+
+                <Grid Grid.Row="2" Margin="32,18,32,24">
+                    <Button x:Name="BackButton" Content="Back" Style="{StaticResource GhostButton}"
+                            HorizontalAlignment="Left" Visibility="Collapsed" Click="Back_Click"/>
+                    <Button x:Name="NextButton" Content="Get started" Style="{StaticResource PrimaryButton}"
+                            MinWidth="132" HorizontalAlignment="Right" Click="Next_Click"/>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

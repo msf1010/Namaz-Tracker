@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Namaz.App</RootNamespace>
+    <AssemblyName>Namaz</AssemblyName>
+    <AssemblyTitle>Namaz — Prayer Tracker</AssemblyTitle>
+    <Description>Local prayer tracker and reminder companion for Windows.</Description>
+    <ApplicationIcon>Assets\namaz.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <!-- WPF requires per-monitor DPI in the manifest; the WinForms analyzer only knows its own switch. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Namaz.Core\Namaz.Core.csproj" />
+    <ProjectReference Include="..\Namaz.Data\Namaz.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Assets\cities.tsv" />
+    <EmbeddedResource Include="Assets\cities.tsv" />
+    <None Remove="Assets\chime.wav" />
+    <Resource Include="Assets\chime.wav" />
+    <Resource Include="Assets\namaz.ico" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,361 @@
+using Namaz.App.Infrastructure;
+using Namaz.Core.Domain;
+using Namaz.Core.Reminders;
+using Namaz.Core.Settings;
+using Namaz.Core.Time;
+using Namaz.Data;
+
+namespace Namaz.App.Services;
+
+/// <summary>
+/// Composition root for the desktop app: owns the database, current settings/location and the
+/// long-lived services. UI windows read state from here and never talk to SQLite directly.
+/// </summary>
+public sealed class AppServices : IDisposable
+{
+    private readonly SystemClock _clock = new();
+    private bool _initialized;
+
+    public NamazDatabase Database { get; private set; } = null!;
+    public OccurrenceRepository Occurrences { get; private set; } = null!;
+    public SettingsRepository SettingsRepository { get; private set; } = null!;
+    public LocationRepository Locations { get; private set; } = null!;
+    public AppStateRepository State { get; private set; } = null!;
+    public BackupService Backups { get; private set; } = null!;
+    public ExportService Exporter { get; private set; } = null!;
+    public ImportService Importer { get; private set; } = null!;
+    public LocationService LocationDetection { get; } = new();
+    public PrayerScheduleService Schedule { get; private set; } = null!;
+    public ReminderHost Reminders { get; private set; } = null!;
+
+    public AppSettings Settings { get; private set; } = AppSettings.CreateDefault();
+
+    public GeoLocation? Location { get; private set; }
+
+    public DateTimeOffset Now => _clock.UtcNow;
+
+    public event EventHandler? StateChanged;
+
+    public event EventHandler<ReminderDueEventArgs>? ReminderDue;
+
+    public event EventHandler<long>? ReminderWithdrawn;
+
+    public event EventHandler<AppSettings>? SettingsSaved;
+
+    public event EventHandler<GeoLocation>? LocationChanged;
+
+    public void Initialize()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
+        _initialized = true;
+        AppPaths.EnsureCreated();
+
+        Database = new NamazDatabase(AppPaths.DatabasePath);
+        Database.Initialize();
+
+        Occurrences = new OccurrenceRepository(Database);
+        SettingsRepository = new SettingsRepository(Database);
+        Locations = new LocationRepository(Database);
+        State = new AppStateRepository(Database);
+        Backups = new BackupService(Database, AppPaths.BackupDirectory);
+        Exporter = new ExportService();
+        Importer = new ImportService(Occurrences);
+
+        Settings = SettingsRepository.Load();
+        Location = ResolveActiveLocation()?.Location;
+        Schedule = new PrayerScheduleService(Occurrences, Settings, Location, _clock);
+        Schedule.Changed += (_, _) => RaiseStateChanged();
+
+        Reminders = new ReminderHost(Occurrences, Schedule, State, () => Settings,
+            _clock, System.Windows.Application.Current.Dispatcher);
+        Reminders.ReminderDue += (_, args) => ReminderDue?.Invoke(this, args);
+        Reminders.ReminderWithdrawn += (_, id) => ReminderWithdrawn?.Invoke(this, id);
+        Reminders.EvaluationCompleted += (_, _) => RaiseStateChanged();
+
+        ThemeManager.Apply(Settings.Theme);
+        if (Settings.StartWithWindows && !StartupManager.IsEnabled())
+        {
+            StartupManager.SetEnabled(true);
+        }
+
+        Logger.Info($"Namaz started. Database: {Database.FilePath}. Location: {Location?.DisplayName ?? "not set"}.");
+    }
+
+    private SavedLocation? ResolveActiveLocation()
+    {
+        if (Settings.ActiveLocationId is { } id)
+        {
+            var saved = Locations.Get(id);
+            if (saved is not null)
+            {
+                return saved;
+            }
+        }
+
+        return Locations.GetPrimary();
+    }
+
+    public async Task StartRemindersAsync()
+    {
+        await Reminders.StartAsync();
+        RaiseStateChanged();
+    }
+
+    /// <summary>Called after the system resumes or the clock changes.</summary>
+    public async Task HandleWakeAsync()
+    {
+        try
+        {
+            Schedule.ApplyScheduleChange();
+            await Reminders.WakeAsync();
+            RaiseStateChanged();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Wake handling failed", ex);
+        }
+    }
+
+    public void SaveSettings(AppSettings settings, bool applySchedule = true)
+    {
+        var previous = Settings;
+        Settings = settings;
+        SettingsRepository.Save(settings);
+
+        var scheduleRelevant =
+            previous.CalculationMethodId != settings.CalculationMethodId
+            || previous.AsrMadhab != settings.AsrMadhab
+            || previous.HighLatitudeRule != settings.HighLatitudeRule
+            || previous.CustomFajrAngle != settings.CustomFajrAngle
+            || previous.CustomIshaAngle != settings.CustomIshaAngle
+            || previous.CustomIshaIntervalMinutes != settings.CustomIshaIntervalMinutes
+            || previous.FajrAdjustmentMinutes != settings.FajrAdjustmentMinutes
+            || previous.SunriseAdjustmentMinutes != settings.SunriseAdjustmentMinutes
+            || previous.DhuhrAdjustmentMinutes != settings.DhuhrAdjustmentMinutes
+            || previous.AsrAdjustmentMinutes != settings.AsrAdjustmentMinutes
+            || previous.MaghribAdjustmentMinutes != settings.MaghribAdjustmentMinutes
+            || previous.IshaAdjustmentMinutes != settings.IshaAdjustmentMinutes;
+
+        if (applySchedule && scheduleRelevant)
+        {
+            Schedule.ApplyScheduleChange();
+        }
+
+        Schedule.Update(settings, Location);
+        ThemeManager.Apply(settings.Theme);
+        StartupManager.SetEnabled(settings.StartWithWindows);
+        _ = Reminders.SetPausedAsync(settings.RemindersPaused || !settings.RemindersEnabled);
+
+        SettingsSaved?.Invoke(this, settings);
+        RaiseStateChanged();
+    }
+
+    public SavedLocation ActivateLocation(GeoLocation location, string? label = null)
+    {
+        var existing = Locations.GetAll().FirstOrDefault(saved =>
+            string.Equals(saved.Location.City, location.City, StringComparison.OrdinalIgnoreCase)
+            && Math.Abs(saved.Location.Latitude - location.Latitude) < 0.02
+            && Math.Abs(saved.Location.Longitude - location.Longitude) < 0.02);
+
+        long id;
+        if (existing is not null)
+        {
+            Locations.Update(existing.Id, location, existing.Label);
+            Locations.SetPrimary(existing.Id);
+            id = existing.Id;
+        }
+        else
+        {
+            id = Locations.Add(location, label ?? string.Empty, makePrimary: true);
+        }
+
+        Locations.MarkUsed(id, Now);
+
+        Settings.ActiveLocationId = id;
+        Settings.LocationMode = location.Source == LocationSource.Manual
+            ? LocationMode.Manual
+            : LocationMode.Automatic;
+        SettingsRepository.Save(Settings);
+
+        Location = location;
+        Schedule.Update(Settings, Location);
+        Schedule.ApplyScheduleChange();
+        Schedule.EnsureToday();
+
+        LocationChanged?.Invoke(this, location);
+        RaiseStateChanged();
+        return Locations.Get(id)!;
+    }
+
+    public void DeleteLocation(long id)
+    {
+        if (Settings.ActiveLocationId == id)
+        {
+            return;
+        }
+
+        Locations.Delete(id);
+    }
+
+    public void MarkStatus(
+        PrayerOccurrence occurrence,
+        PrayerStatus status,
+        string? notes = null,
+        bool retroactive = false,
+        ConfirmationSource source = ConfirmationSource.Manual,
+        DateTimeOffset? confirmedAt = null)
+    {
+        var confirmed = status == PrayerStatus.Prayed ? (DateTimeOffset?)(confirmedAt ?? Now) : null;
+        Occurrences.UpdateStatus(occurrence.Id, status, status == PrayerStatus.Unknown ? ConfirmationSource.None : source,
+            confirmed, retroactive, notes, updateNotes: true);
+
+        if (status.IsResolved())
+        {
+            _ = Reminders.NotifyResolvedAsync(occurrence.Id);
+        }
+
+        RaiseStateChanged();
+    }
+
+    public async Task MarkPrayedAsync(PrayerOccurrence occurrence, bool retroactive = false,
+        ConfirmationSource source = ConfirmationSource.Manual)
+    {
+        Occurrences.UpdateStatus(occurrence.Id, PrayerStatus.Prayed, source, Now, retroactive);
+        await Reminders.NotifyResolvedAsync(occurrence.Id);
+        RaiseStateChanged();
+    }
+
+    public IReadOnlyList<PrayerOccurrence> PrepareRecovery()
+    {
+        var today = Schedule.TodayDate;
+        var heartbeat = State.LastHeartbeat;
+        if (heartbeat is null)
+        {
+            Schedule.EnsureDate(today);
+            return Array.Empty<PrayerOccurrence>();
+        }
+
+        var start = RecoveryPlanner.RecoveryStartDate(heartbeat.Value, Now, Schedule.Zone);
+
+        Schedule.EnsureWindow(start, today);
+        var candidates = Occurrences.GetRange(start, today);
+        var recoverable = RecoveryPlanner.FindRecoverable(candidates, heartbeat, Now);
+        if (recoverable.Count > 0)
+        {
+            State.LastRecoveryNotice = Now;
+            Logger.Info($"Recovery screen prepared with {recoverable.Count} unresolved prayer(s).");
+        }
+
+        return recoverable;
+    }
+
+    public IReadOnlyList<PrayerOccurrence> UnresolvedForAttention(int limit = 8)
+    {
+        var today = Schedule.TodayDate;
+        return Occurrences.GetUnresolved(today.AddDays(-30), today)
+            .Where(o => o.Prayer.IsObligatory())
+            .Where(o => o.Scheduled <= Now)
+            .OrderByDescending(o => o.LocalDate)
+            .ThenBy(o => o.Prayer)
+            .Take(limit)
+            .ToList();
+    }
+
+    public async Task RunScheduledBackupAsync()
+    {
+        if (!Settings.AutoBackupEnabled)
+        {
+            return;
+        }
+
+        var last = State.LastBackup;
+        var due = last is null || Now - last.Value >= TimeSpan.FromDays(Settings.AutoBackupEveryDays);
+        if (!due)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                var result = Backups.CreateBackup();
+                Backups.Prune(Settings.BackupRetention);
+                State.LastBackup = Now;
+                Logger.Info($"Automatic backup written to {result.Path}.");
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Automatic backup failed", ex);
+        }
+    }
+
+    public void ClearHistory(bool alsoLocationsAndSettings)
+    {
+        try
+        {
+            Backups.CreateBackup("before-reset");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Safety backup before reset failed", ex);
+        }
+
+        Occurrences.DeleteAll();
+        State.ClearRuntimeMarkers();
+
+        if (alsoLocationsAndSettings)
+        {
+            foreach (var location in Locations.GetAll())
+            {
+                Locations.Delete(location.Id);
+            }
+
+            Settings = AppSettings.CreateDefault();
+            SettingsRepository.Save(Settings);
+            Location = null;
+            Schedule.Update(Settings, null);
+            ThemeManager.Apply(Settings.Theme);
+            StartupManager.SetEnabled(false);
+            _ = Reminders.SetPausedAsync(false);
+        }
+        else
+        {
+            Schedule.EnsureToday();
+        }
+
+        RaiseStateChanged();
+    }
+
+    public void RaiseStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Re-reads persisted state after the database file was replaced by a restore.</summary>
+    public void ReloadAfterRestore()
+    {
+        Settings = SettingsRepository.Load();
+        Location = ResolveActiveLocation()?.Location;
+        Schedule.Update(Settings, Location);
+        Schedule.EnsureToday();
+        ThemeManager.Apply(Settings.Theme);
+        _ = Reminders.SetPausedAsync(Settings.RemindersPaused || !Settings.RemindersEnabled);
+        RaiseStateChanged();
+    }
+
+    public void Dispose()
+    {
+        Reminders?.Dispose();
+        try
+        {
+            Database?.Checkpoint();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Checkpoint at shutdown failed", ex);
+        }
+    }
+}

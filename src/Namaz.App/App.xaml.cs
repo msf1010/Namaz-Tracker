@@ -1,0 +1,545 @@
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Namaz.App.Infrastructure;
+using Namaz.App.Services;
+using Namaz.App.Views;
+using Namaz.App.Views.Dialogs;
+using Namaz.Core.Domain;
+using Namaz.Core.Reminders;
+using Namaz.Core.Settings;
+
+namespace Namaz.App;
+
+public partial class App : Application
+{
+    private SingleInstance? _instance;
+    private AppServices? _services;
+    private ShellWindow? _shell;
+    private TrayService? _tray;
+    private ReminderPopup? _popup;
+    private long? _popupOccurrenceId;
+    private bool _pausedState;
+    private bool _crashDialogShown;
+    private bool _wakeQueued;
+
+    public bool IsExiting { get; private set; }
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        RegisterExceptionHandling();
+
+        _instance = new SingleInstance();
+        if (!_instance.TryAcquire())
+        {
+            SingleInstance.SignalExistingInstance();
+            Shutdown(0);
+            return;
+        }
+
+        _instance.ActivationRequested += (_, _) => Dispatcher.BeginInvoke(ShowShell);
+
+        try
+        {
+            _services = new AppServices();
+            _services.Initialize();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Namaz could not start", ex);
+            MessageDialog.Show(null, "Namaz could not start",
+                ex.Message + "\n\nA log was written to " + AppPaths.LogDirectory, "Close");
+            _instance.Dispose();
+            Shutdown(1);
+            return;
+        }
+
+        ThemeManager.Initialize(this, _services.Settings.Theme);
+        Logger.Info("Theme initialized.");
+        SubscribeServices();
+        SubscribeSystemEvents();
+        _pausedState = IsPaused;
+
+        var onboardingCompleted = _services.Settings.OnboardingCompleted;
+        if (!onboardingCompleted)
+        {
+            Logger.Info("Showing onboarding.");
+            var onboarding = new OnboardingWindow(_services);
+            onboarding.ShowDialog();
+            Logger.Info("Onboarding closed. Completed=" + _services.Settings.OnboardingCompleted);
+            if (!_services.Settings.OnboardingCompleted)
+            {
+                ExitApp();
+                return;
+            }
+        }
+
+        Logger.Info("Creating shell window.");
+        _shell = new ShellWindow(_services);
+        _shell.HiddenToTray += (_, _) => _tray?.ShowStartupNotification();
+        _shell.Closed += (_, _) =>
+        {
+            if (!IsExiting)
+            {
+                ExitApp();
+            }
+        };
+
+        _tray = new TrayService(_services, ShowShell, OpenSettingsFromTray, ExitApp);
+
+        var startHidden = onboardingCompleted
+                          && (_services.Settings.StartMinimized
+                              || e.Args.Any(arg => string.Equals(arg, "--startup", StringComparison.OrdinalIgnoreCase)));
+
+        if (!startHidden)
+        {
+            _shell.ShowWindow();
+        }
+        else
+        {
+            _tray.ShowStartupNotification();
+        }
+
+        // Anything that was scheduled while Windows was off is offered to the user before the
+        // reminder engine starts, so the recovery dialog is never covered by a popup.
+        var recoverable = _services.PrepareRecovery();
+        if (recoverable.Count > 0)
+        {
+            var recovery = new RecoveryWindow(_services, recoverable)
+            {
+                Owner = _shell.IsVisible ? _shell : null
+            };
+            recovery.ShowDialog();
+        }
+
+        await _services.StartRemindersAsync();
+        _ = _services.RunScheduledBackupAsync();
+        _ = RefreshAutomaticLocationAsync();
+        Logger.Info("Startup complete. Reminders are " + (IsPaused ? "paused." : "active."));
+    }
+
+    private bool IsPaused =>
+        _services is null || _services.Settings.RemindersPaused || !_services.Settings.RemindersEnabled;
+
+    private void SubscribeServices()
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        _services.SettingsSaved += OnSettingsSaved;
+        _services.ReminderDue += (_, args) => PresentReminder(args);
+        _services.ReminderWithdrawn += (_, id) => CloseReminderIfShowing(id);
+        _services.LocationChanged += (_, _) => _tray?.UpdateStatus(forceIcon: true);
+    }
+
+    private void SubscribeSystemEvents()
+    {
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.TimeChanged += OnTimeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            QueueWake();
+        }
+    }
+
+    private void OnTimeChanged(object? sender, EventArgs e) => QueueWake();
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect)
+        {
+            QueueWake();
+        }
+    }
+
+    /// <summary>System events arrive on a non-UI thread, so the schedule and UI refresh are
+    /// marshalled back to the dispatcher.</summary>
+    private void QueueWake()
+    {
+        if (_services is null || IsExiting)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            if (_wakeQueued || _services is null)
+            {
+                return;
+            }
+
+            _wakeQueued = true;
+            try
+            {
+                await _services.HandleWakeAsync();
+            }
+            finally
+            {
+                _wakeQueued = false;
+            }
+        }));
+    }
+
+    private void OnSettingsSaved(object? sender, AppSettings settings)
+    {
+        var paused = settings.RemindersPaused || !settings.RemindersEnabled;
+        if (paused != _pausedState)
+        {
+            _pausedState = paused;
+            _tray?.ShowPausedNotification(paused);
+        }
+        else
+        {
+            _tray?.UpdateStatus(forceIcon: true);
+        }
+    }
+
+    private void ShowShell()
+    {
+        if (_shell is null || IsExiting)
+        {
+            return;
+        }
+
+        _shell.ShowWindow();
+    }
+
+    private void OpenSettingsFromTray()
+    {
+        ShowShell();
+        _shell?.OpenSettings("general");
+    }
+
+    private void PresentReminder(ReminderDueEventArgs args)
+    {
+        if (_services is null || IsExiting)
+        {
+            return;
+        }
+
+        if (_popup is not null)
+        {
+            if (_popupOccurrenceId == args.OccurrenceId)
+            {
+                return;
+            }
+
+            // The engine allows one active reminder; a foreign popup here is stale.
+            CloseReminderIfShowing(_popupOccurrenceId ?? -1);
+        }
+
+        var occurrence = _services.Occurrences.GetByPrayerDate(args.LocalDate, args.Prayer);
+        if (occurrence is null || occurrence.Status.IsResolved())
+        {
+            _ = _services.Reminders.Engine.ReportPopupClosedAsync(args.OccurrenceId);
+            return;
+        }
+
+        var popup = new ReminderPopup(occurrence, _services.Settings, args.AttemptNumber, _services.Now);
+        _popup = popup;
+        _popupOccurrenceId = occurrence.Id;
+
+        popup.ActionChosen += async (_, action) =>
+        {
+            if (_services is null || IsExiting)
+            {
+                return;
+            }
+
+            await HandleReminderActionAsync(occurrence, action);
+        };
+
+        popup.Closed += async (_, _) =>
+        {
+            var id = popup.OccurrenceId;
+            var unanswered = popup.Result == ReminderAction.None;
+            if (ReferenceEquals(_popup, popup))
+            {
+                _popup = null;
+                _popupOccurrenceId = null;
+            }
+
+            if (unanswered && _services is not null && !IsExiting)
+            {
+                await _services.Reminders.Engine.ReportPopupClosedAsync(id);
+            }
+        };
+
+        popup.Show();
+        popup.PlaceOnScreen();
+
+        try
+        {
+            SoundService.PlayReminder(_services.Settings);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Reminder sound failed: {ex.Message}");
+        }
+    }
+
+    private async Task HandleReminderActionAsync(PrayerOccurrence occurrence, ReminderAction action)
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        switch (action)
+        {
+            case ReminderAction.Prayed:
+                await _services.MarkPrayedAsync(occurrence,
+                    retroactive: occurrence.LocalDate < _services.Schedule.TodayDate,
+                    source: ConfirmationSource.Reminder);
+                break;
+
+            case ReminderAction.NotYet:
+                await _services.Reminders.NotYetAsync(occurrence.Id);
+                break;
+
+            case ReminderAction.Snooze:
+                await _services.Reminders.SnoozeAsync(
+                    occurrence.Id, TimeSpan.FromMinutes(_services.Settings.SnoozeMinutes));
+                break;
+
+            case ReminderAction.Dismiss:
+                await _services.Reminders.DismissAsync(occurrence.Id);
+                break;
+
+            case ReminderAction.MarkManually:
+                OpenManualMark(occurrence);
+                break;
+        }
+    }
+
+    private void OpenManualMark(PrayerOccurrence occurrence)
+    {
+        // Let the popup finish closing before the modal editor opens.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_services is null || IsExiting)
+            {
+                return;
+            }
+
+            ShowShell();
+            var dialog = PrayerEditDialog.Create(_shell, occurrence);
+            if (dialog.ShowDialog() == true)
+            {
+                _services.MarkStatus(
+                    occurrence,
+                    dialog.SelectedStatus,
+                    dialog.Notes,
+                    retroactive: true,
+                    source: ConfirmationSource.Manual,
+                    confirmedAt: dialog.ConfirmedAt);
+            }
+
+            // If the user cancelled or chose Unknown, release the engine's active slot so the
+            // prayer keeps being offered instead of silently waiting out the popup lifetime.
+            _ = _services.Reminders.Engine.ReportPopupClosedAsync(occurrence.Id);
+        }), DispatcherPriority.Background);
+    }
+
+    private void CloseReminderIfShowing(long occurrenceId)
+    {
+        if (_popup is null || _popupOccurrenceId != occurrenceId)
+        {
+            return;
+        }
+
+        var popup = _popup;
+        _popup = null;
+        _popupOccurrenceId = null;
+        try
+        {
+            popup.Close();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Could not close reminder popup: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Refreshes an automatic location at most once a day. Only Windows device location is
+    /// re-queried: it was already approved by the user, whereas an IP lookup would mean an
+    /// unattended network request and a city/manual location is an explicit user choice.
+    /// </summary>
+    private async Task RefreshAutomaticLocationAsync()
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var location = _services.Location;
+            if (location is null
+                || _services.Settings.LocationMode != LocationMode.Automatic
+                || !_services.Settings.RefreshLocationDaily
+                || location.Source != LocationSource.WindowsGeolocation)
+            {
+                return;
+            }
+
+            var lastCheck = _services.State.LastStartupCheck;
+            _services.State.LastStartupCheck = _services.Now;
+            if (lastCheck is { } previous && _services.Now - previous < TimeSpan.FromHours(20))
+            {
+                return;
+            }
+
+            var result = await _services.LocationDetection.DetectWindowsLocationAsync();
+            if (!result.Success || result.Location is null)
+            {
+                return;
+            }
+
+            if (DistanceKm(location.Latitude, location.Longitude,
+                    result.Location.Latitude, result.Location.Longitude) < 2)
+            {
+                return;
+            }
+
+            _services.ActivateLocation(result.Location, "Automatic location");
+            Logger.Info($"Automatic location refreshed to {result.Location.DisplayName}.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Automatic location refresh failed: {ex.Message}");
+        }
+    }
+
+    private static double DistanceKm(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double radius = 6371.0;
+        static double Radians(double degrees) => degrees * Math.PI / 180.0;
+        var dLat = Radians(lat2 - lat1);
+        var dLon = Radians(lon2 - lon1);
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
+                + Math.Cos(Radians(lat1)) * Math.Cos(Radians(lat2))
+                * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        return 2 * radius * Math.Asin(Math.Min(1, Math.Sqrt(a)));
+    }
+
+    private void RegisterExceptionHandling()
+    {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+            {
+                Logger.Error("Unhandled application exception", exception);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            Logger.Error("Unobserved task exception", args.Exception);
+            args.SetObserved();
+        };
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Logger.Error("Unhandled interface exception", e.Exception);
+        e.Handled = true;
+
+        // The reminder host runs independently of the shell, so keeping the process alive is
+        // safer than letting a page bug take reminders down with it.
+        if (_crashDialogShown || _services is null || !_services.Settings.OnboardingCompleted)
+        {
+            return;
+        }
+
+        _crashDialogShown = true;
+        try
+        {
+            MessageDialog.Show(null, "Something went wrong",
+                "Namaz recovered from an unexpected error and your reminders are still running. " +
+                "Details were written to " + AppPaths.LogDirectory + "\n\n" + e.Exception.Message,
+                "Continue");
+        }
+        catch
+        {
+            // The dialog itself must never be allowed to fail the process.
+        }
+    }
+
+    private void ExitApp()
+    {
+        if (IsExiting)
+        {
+            return;
+        }
+
+        IsExiting = true;
+
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.TimeChanged -= OnTimeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+
+        if (_popup is { } popup)
+        {
+            _popup = null;
+            _popupOccurrenceId = null;
+            try
+            {
+                popup.Close();
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Popup cleanup failed: {ex.Message}");
+            }
+        }
+
+        try
+        {
+            _tray?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Tray cleanup failed: {ex.Message}");
+        }
+
+        _tray = null;
+
+        try
+        {
+            _shell?.Close();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Shell cleanup failed: {ex.Message}");
+        }
+
+        _services?.Dispose();
+        _services = null;
+        _instance?.Dispose();
+        _instance = null;
+
+        Logger.Info("Namaz exited.");
+        Shutdown(0);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (!IsExiting)
+        {
+            _tray?.Dispose();
+            _services?.Dispose();
+            _instance?.Dispose();
+        }
+
+        base.OnExit(e);
+    }
+}
