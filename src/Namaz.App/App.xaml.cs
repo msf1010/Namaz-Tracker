@@ -88,9 +88,11 @@ public partial class App : Application
 
         _tray = new TrayService(_services, ShowShell, OpenSettingsFromTray, ExitApp);
 
+        var launchedAtSignIn = e.Args.Any(arg =>
+            string.Equals(arg, "--startup", StringComparison.OrdinalIgnoreCase));
         var startHidden = onboardingCompleted
-                          && (_services.Settings.StartMinimized
-                              || e.Args.Any(arg => string.Equals(arg, "--startup", StringComparison.OrdinalIgnoreCase)));
+                          && launchedAtSignIn
+                          && _services.Settings.StartMinimized;
 
         if (!startHidden)
         {

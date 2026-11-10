@@ -18,6 +18,7 @@ public partial class LocationPickerDialog : Window
     {
         InitializeComponent();
         ThemeManager.ApplyToWindow(this);
+        WindowMotion.Attach(this);
 
         var zones = TimeZoneInfo.GetSystemTimeZones()
             .OrderBy(z => z.BaseUtcOffset)

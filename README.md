@@ -79,6 +79,9 @@ included in recovery prompts, and never counted in consistency figures or streak
 
 - A borderless popup with **Yes, I prayed**, **Not yet**, **Remind me later (n min)** and
   **Mark manually**.
+- When the reminder is late, the popup states the delay in red (for example
+  *"You are already 37 minutes late"*), so a delayed reminder is never mistaken for the
+  prayer time itself.
 - Configurable repeat interval, snooze length, auto-close countdown, always-on-top, position,
   sound, volume and quiet hours.
 - Per-prayer reminder switches (obligatory prayers only).
@@ -91,10 +94,31 @@ included in recovery prompts, and never counted in consistency figures or streak
 - Dashboard for today with the five obligatory prayers, progress segments and obligation count,
   plus Tahajjud as an optional card.
 - History by day, week, month and year, with notes, filters and status editing.
+- The month view stops at today: future dates are not drawn, because there is nothing to
+  record yet.
 - Find-records search across all dates and prayers.
 - Statistics: consistency over a window, per-prayer breakdown, day heat-map, current and
   longest streaks.
 - Retroactive marking for past days.
+
+### Windows 11 feel
+
+- Borderless shell with the native DWM rounded corners and dark title-bar preference.
+- The window always opens maximized, whether launched from a shortcut or restored from the
+  notification area.
+- With more than one monitor connected, *Settings → Screens* chooses the display the window
+  opens on and the display reminders appear on. Each display is listed by number, resolution
+  and position relative to the primary one, and both choices also govern maximized restores
+  from the tray. If a chosen monitor is unplugged, the primary display is used until it
+  returns.
+- Minimize and Close both move the app to the notification area, where it keeps running and
+  reminders continue. At Windows sign-in it can start silently in the tray (*Settings →
+  Start minimized*).
+- Short fades and scales when the window is restored from the tray, sent to the tray,
+  minimized, maximized/restored, when pages change, and when the reminder card opens or
+  closes.
+- All motion is skipped when Windows animation effects are turned off in
+  *Settings → Accessibility → Visual effects*, matching the rest of the OS.
 
 ### Data tools
 
@@ -290,9 +314,11 @@ machine; the city search uses a bundled offline GeoNames extract (`Assets/cities
 | Theme | System | Light / Dark / System |
 | Clock format | 12-hour | 12 or 24 hour |
 | Start with Windows | off | Per-user `Run` entry |
-| Start minimized | off | Tray only at launch |
-| Close to tray | on | Closing the window hides it |
+| Start minimized | off | Stay in the tray when Windows starts |
+| Close to tray | on | Closing also hides the window (minimize hides too) |
 | Show sunrise | on | Dashboard/info only |
+| Window screen | Primary | With two or more monitors: where the window opens and maximizes |
+| Reminder screen | Primary | With two or more monitors: where reminder cards appear |
 | Location mode | Automatic | Automatic, saved list or manual; the first launch asks |
 | Refresh location daily | on | Only for geolocation-based locations |
 | Calculation method | MWL | See the method table |
@@ -418,6 +444,7 @@ src/Namaz.App/
   Views/RecoveryWindow         Welcome-back screen
   Views/Dialogs/               Prayer editor, find records, location picker
   Services/                    ReminderHost, tray, location, theme, startup
+  Infrastructure/ScreenTargets Monitor names, labels and physical-pixel window placement
   Themes/                      Colors, styles, control templates
   Assets/                      Icon, chime, offline city list
 

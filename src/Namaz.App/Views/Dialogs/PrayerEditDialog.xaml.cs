@@ -17,6 +17,7 @@ public partial class PrayerEditDialog : Window
         _occurrence = occurrence;
         InitializeComponent();
         ThemeManager.ApplyToWindow(this);
+        WindowMotion.Attach(this);
 
         TitleText.Text = $"{occurrence.Prayer.ToDisplayName()} · {occurrence.Prayer.ToArabicName()}";
         SubtitleText.Text =

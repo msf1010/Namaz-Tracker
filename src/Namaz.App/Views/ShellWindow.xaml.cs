@@ -17,6 +17,7 @@ public partial class ShellWindow : Window
     private readonly Dictionary<string, UserControl> _pages = new();
     private bool _ready;
     private bool _hasShownTrayHint;
+    private bool _hiding;
 
     public ShellWindow(AppServices services)
     {
@@ -54,20 +55,41 @@ public partial class ShellWindow : Window
 
     public void ShowWindow()
     {
-        if (!IsVisible)
+        var wasHidden = !IsVisible;
+        var wasMinimized = WindowState == WindowState.Minimized;
+        if (wasHidden)
         {
+            if (WindowMotion.Enabled)
+            {
+                Opacity = 0;
+            }
+
             Show();
         }
 
-        if (WindowState == WindowState.Minimized)
+        if (wasHidden || wasMinimized)
         {
-            WindowState = WindowState.Normal;
+            // A hidden or minimized window keeps its old maximize size, so restore it first:
+            // moving a maximized window would leave it sized for the previous monitor.
+            if (WindowState == WindowState.Maximized)
+            {
+                WindowState = WindowState.Normal;
+            }
+
+            var screen = ScreenTargets.Resolve(_services.Settings.AppWindowScreen);
+            ScreenTargets.MoveToScreen(this, screen);
+            WindowState = WindowState.Maximized;
         }
 
         Activate();
         Topmost = true;
         Topmost = false;
         Focus();
+
+        if (wasHidden)
+        {
+            WindowMotion.Enter(this, ShellScale);
+        }
     }
 
     public void NavigateTo(string key)
@@ -132,6 +154,7 @@ public partial class ShellWindow : Window
         }
 
         PageHost.Content = page;
+        WindowMotion.FadeIn(PageHost, 0, 160);
         TitleContext.Text = key switch
         {
             "history" => "Prayer history",
@@ -212,11 +235,30 @@ public partial class ShellWindow : Window
         NextPrayerProgress.Value = Math.Clamp(elapsed / span, 0, 1);
     }
 
-    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Minimize_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_services.Settings.CloseToTray)
+        {
+            WindowState = WindowState.Minimized;
+            return;
+        }
+
+        HideToTray();
+    }
 
     private void Maximize_Click(object sender, RoutedEventArgs e)
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+
+        if (WindowState != WindowState.Minimized)
+        {
+            WindowMotion.Pulse(this, ShellScale);
+        }
     }
 
     private void UpdateMaximizeGlyph()
@@ -234,17 +276,31 @@ public partial class ShellWindow : Window
         if (!((App)Application.Current).IsExiting && _services.Settings.CloseToTray)
         {
             e.Cancel = true;
+            HideToTray();
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    private void HideToTray()
+    {
+        if (_hiding)
+        {
+            return;
+        }
+
+        _hiding = true;
+        WindowMotion.Exit(this, ShellScale, () =>
+        {
             Hide();
+            _hiding = false;
             if (!_hasShownTrayHint)
             {
                 _hasShownTrayHint = true;
                 HiddenToTray?.Invoke(this, EventArgs.Empty);
             }
-
-            return;
-        }
-
-        base.OnClosing(e);
+        });
     }
 
     private async void Pause_Click(object sender, RoutedEventArgs e)

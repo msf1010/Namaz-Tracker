@@ -43,6 +43,10 @@ public partial class ReminderPopup : Window
         TimeText.Text = timeLabel;
         QuestionText.Text = $"Did you pray {occurrence.Prayer.ToDisplayName()}?";
 
+        var lateText = LateDescription(now - occurrence.Scheduled);
+        LateText.Text = lateText;
+        LateText.Visibility = lateText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
         var zone = TimeZoneResolver.Resolve(occurrence.Location.TimeZoneId);
         var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         var isToday = occurrence.LocalDate == localToday;
@@ -66,6 +70,7 @@ public partial class ReminderPopup : Window
         }
 
         Loaded += (_, _) => PlaceOnScreen();
+        WindowMotion.Attach(this, CardScale, 0.94);
     }
 
     public ReminderAction Result { get; private set; }
@@ -74,37 +79,36 @@ public partial class ReminderPopup : Window
 
     public event EventHandler<ReminderAction>? ActionChosen;
 
+    private static string LateDescription(TimeSpan late)
+    {
+        if (late < TimeSpan.FromMinutes(1))
+        {
+            return string.Empty;
+        }
+
+        if (late < TimeSpan.FromHours(1))
+        {
+            var minutes = (int)late.TotalMinutes;
+            return $"You are already {minutes} {(minutes == 1 ? "minute" : "minutes")} late";
+        }
+
+        if (late < TimeSpan.FromDays(1))
+        {
+            return late.Minutes == 0
+                ? $"You are already {late.Hours} {(late.Hours == 1 ? "hour" : "hours")} late"
+                : $"You are already {late.Hours} h {late.Minutes} min late";
+        }
+
+        var days = (int)late.TotalDays;
+        return late.Hours == 0
+            ? $"You are already {days} {(days == 1 ? "day" : "days")} late"
+            : $"You are already {days} d {late.Hours} h late";
+    }
+
     public void PlaceOnScreen()
     {
-        var area = SystemParameters.WorkArea;
-        const double gap = 22;
-        const double margin = 20;
-
-        Left = _settings.PopupPosition switch
-        {
-            PopupPosition.TopRight => area.Right - ActualWidth - gap,
-            PopupPosition.BottomRight => area.Right - ActualWidth - gap,
-            PopupPosition.BottomLeft => area.Left + gap,
-            _ => area.Left + (area.Width - ActualWidth) / 2
-        };
-
-        Top = _settings.PopupPosition switch
-        {
-            PopupPosition.TopRight => area.Top + gap,
-            PopupPosition.BottomRight => area.Bottom - ActualHeight - gap,
-            PopupPosition.BottomLeft => area.Bottom - ActualHeight - gap,
-            _ => area.Top + (area.Height - ActualHeight) / 2
-        };
-
-        if (Left < area.Left + margin)
-        {
-            Left = area.Left + margin;
-        }
-
-        if (Top < area.Top + margin)
-        {
-            Top = area.Top + margin;
-        }
+        var screen = ScreenTargets.Resolve(_settings.ReminderScreen);
+        ScreenTargets.PlacePopup(this, screen, _settings.PopupPosition);
     }
 
     private void UpdateAutoCloseText()
@@ -132,7 +136,7 @@ public partial class ReminderPopup : Window
         Result = action;
         _autoCloseTimer?.Stop();
         ActionChosen?.Invoke(this, action);
-        Close();
+        WindowMotion.Exit(this, CardScale, Close);
     }
 
     private void Prayed_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.Prayed);

@@ -27,6 +27,10 @@ public sealed class AppSettings
     public bool ShowSunrise { get; set; } = true;
     public bool OnboardingCompleted { get; set; }
 
+    // Displays (device names such as \\.\DISPLAY1; null means the primary monitor)
+    public string? AppWindowScreen { get; set; }
+    public string? ReminderScreen { get; set; }
+
     // Location
     public LocationMode LocationMode { get; set; } = LocationMode.Automatic;
     public long? ActiveLocationId { get; set; }
@@ -168,6 +172,9 @@ public sealed class AppSettings
             CalculationMethodId = CalculationMethodCatalog.DefaultId;
         }
 
+        AppWindowScreen = NormalizeScreen(AppWindowScreen);
+        ReminderScreen = NormalizeScreen(ReminderScreen);
+
         if (PrayerRemindersEnabled is not { Length: 5 })
         {
             PrayerRemindersEnabled = new[] { true, true, true, true, true };
@@ -180,4 +187,7 @@ public sealed class AppSettings
         if (!Enum.IsDefined(LocationMode)) LocationMode = LocationMode.Automatic;
         if (!Enum.IsDefined(PopupPosition)) PopupPosition = PopupPosition.Center;
     }
+
+    private static string? NormalizeScreen(string? deviceName)
+        => string.IsNullOrWhiteSpace(deviceName) ? null : deviceName.Trim();
 }

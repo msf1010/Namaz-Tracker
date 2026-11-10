@@ -124,7 +124,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Start minimized" Style="{StaticResource SettingName}"/>
-                                <TextBlock Text="Open in the notification area instead of showing the dashboard."
+                                <TextBlock Text="When Windows starts, stay in the notification area instead of showing the dashboard."
                                            Style="{StaticResource SettingDesc}"/>
                             </StackPanel>
                             <ToggleButton x:Name="StartMinimizedToggle" Grid.Column="1"
@@ -146,6 +146,46 @@
                                           Style="{StaticResource Switch}" VerticalAlignment="Center"
                                           Checked="Control_Changed" Unchecked="Control_Changed"/>
                         </Grid>
+
+                        <StackPanel x:Name="DisplaysPanel" Visibility="Collapsed">
+                            <TextBlock Text="SCREENS" Style="{StaticResource Caption}" Margin="0,2,0,8"/>
+                            <TextBlock Text="Applies while more than one monitor is connected. A choice is remembered if that monitor is unplugged; the primary display is used until it is back."
+                                       Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                            <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="280"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Open Namaz on" Style="{StaticResource SettingName}"/>
+                                    <TextBlock Text="The window opens and maximizes on this screen."
+                                               Style="{StaticResource SettingDesc}"/>
+                                </StackPanel>
+                                <ComboBox x:Name="WindowScreenBox" Grid.Column="1" VerticalAlignment="Center"
+                                          DisplayMemberPath="Label" SelectedValuePath="DeviceName"
+                                          AutomationProperties.Name="Open Namaz on"
+                                          SelectionChanged="Control_Changed"/>
+                            </Grid>
+
+                            <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="280"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Show reminders on" Style="{StaticResource SettingName}"/>
+                                    <TextBlock Text="Reminder cards open on this screen at the position chosen under Reminders."
+                                               Style="{StaticResource SettingDesc}"/>
+                                </StackPanel>
+                                <ComboBox x:Name="ReminderScreenBox" Grid.Column="1" VerticalAlignment="Center"
+                                          DisplayMemberPath="Label" SelectedValuePath="DeviceName"
+                                          AutomationProperties.Name="Show reminders on"
+                                          SelectionChanged="Control_Changed"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,14"/>
+                        </StackPanel>
 
                         <Grid Style="{StaticResource SettingRow}" Margin="0">
                             <Grid.ColumnDefinitions>

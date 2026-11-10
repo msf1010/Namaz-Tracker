@@ -154,7 +154,8 @@ public partial class HistoryView : UserControl, IPageView
             CalendarGrid.ColumnDefinitions.Add(new ColumnDefinition());
         }
 
-        for (var i = 0; i < 6; i++)
+        var lastIndex = Math.Min(41, today.DayNumber - gridStart.DayNumber);
+        for (var row = 0; row <= lastIndex / 7 && lastIndex >= 0; row++)
         {
             CalendarGrid.RowDefinitions.Add(new RowDefinition());
         }
@@ -162,6 +163,11 @@ public partial class HistoryView : UserControl, IPageView
         for (var index = 0; index < 42; index++)
         {
             var date = gridStart.AddDays(index);
+            if (date > today)
+            {
+                continue;
+            }
+
             byDate.TryGetValue(date, out var dayRecords);
             var cell = BuildMonthCell(date, date.Month == first.Month, date == today, date == _selected, dayRecords);
             Grid.SetColumn(cell, index % 7);
@@ -695,6 +701,8 @@ public partial class HistoryView : UserControl, IPageView
 
     private void BuildDetail()
     {
+        DetailStack.Children.Clear();
+
         var today = _services.Schedule.TodayDate;
         var isFuture = _selected > today;
         var records = DayRecords(_selected);
@@ -979,6 +987,13 @@ public partial class HistoryView : UserControl, IPageView
     {
         var dialog = PrayerEditDialog.Create(Window.GetWindow(this), occurrence);
         if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        if (occurrence.Id <= 0
+            && dialog.SelectedStatus == PrayerStatus.Unknown
+            && string.IsNullOrWhiteSpace(dialog.Notes))
         {
             return;
         }

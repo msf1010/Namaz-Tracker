@@ -72,8 +72,29 @@ public sealed class OccurrenceRepositoryTests
     }
 
     [Fact]
-    public void UpdateStatus_CanCorrectHistoryRetroactively()
+    public void PreviewRowCanBeMaterialisedAndEdited_WithoutTouchingOtherPrayers()
     {
+        using var fixture = new TestDatabase();
+        var preview = TestDatabase.Occurrence(Day, Prayer.Maghrib,
+            new DateTimeOffset(2026, 6, 1, 19, 6, 0, TimeSpan.FromHours(5)));
+        Assert.Equal(0, preview.Id);
+
+        fixture.Occurrences.InsertMissing(new[] { preview });
+        Assert.True(preview.Id > 0);
+
+        var confirmed = new DateTimeOffset(2026, 6, 1, 19, 20, 0, TimeSpan.FromHours(5));
+        fixture.Occurrences.UpdateStatus(preview.Id, PrayerStatus.Prayed, ConfirmationSource.Manual,
+            confirmed, retroactive: true, "edited from history", updateNotes: true);
+
+        var stored = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Maghrib)!;
+        Assert.Equal(PrayerStatus.Prayed, stored.Status);
+        Assert.True(stored.IsRetroactive);
+        Assert.Equal("edited from history", stored.Notes);
+        Assert.Single(fixture.Occurrences.GetByDate(Day));
+    }
+
+    [Fact]
+    public void UpdateStatus_CanCorrectHistoryRetroactively()    {
         using var fixture = new TestDatabase();
         var occurrence = TestDatabase.Occurrence(Day, Prayer.Isha,
             new DateTimeOffset(2026, 6, 1, 20, 26, 0, TimeSpan.FromHours(5)));

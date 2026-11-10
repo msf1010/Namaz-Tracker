@@ -37,6 +37,7 @@ public partial class SettingsView : UserControl, IPageView
     private readonly AppServices _services;
     private readonly ShellWindow _shell;
     private readonly Dictionary<string, TextBox> _adjustments = new();
+    private IReadOnlyList<ScreenOption> _screenChoices = Array.Empty<ScreenOption>();
     private string? _customSoundPath;
     private bool _loading;
     private bool _ready;
@@ -165,10 +166,47 @@ public partial class SettingsView : UserControl, IPageView
 
         RefreshLocationToggle.IsChecked = settings.RefreshLocationDaily;
 
+        SyncScreenChoices(resetSelection: true);
+
         UpdateMethodDescription();
         UpdateCustomPanel();
         UpdatePreview();
         ClearDirty();
+    }
+
+    private void SyncScreenChoices(bool resetSelection)
+    {
+        DisplaysPanel.Visibility = ScreenTargets.MultipleDisplays ? Visibility.Visible : Visibility.Collapsed;
+        if (!ScreenTargets.MultipleDisplays)
+        {
+            return;
+        }
+
+        var options = ScreenTargets.Options();
+        if (!_screenChoices.SequenceEqual(options))
+        {
+            _screenChoices = options;
+            WindowScreenBox.ItemsSource = options;
+            ReminderScreenBox.ItemsSource = options;
+            resetSelection = true;
+        }
+
+        if (resetSelection)
+        {
+            WindowScreenBox.SelectedValue = ScreenTargets.Resolve(_services.Settings.AppWindowScreen).DeviceName;
+            ReminderScreenBox.SelectedValue = ScreenTargets.Resolve(_services.Settings.ReminderScreen).DeviceName;
+            return;
+        }
+
+        if (WindowScreenBox.SelectedIndex < 0)
+        {
+            WindowScreenBox.SelectedValue = ScreenTargets.PrimaryDeviceName;
+        }
+
+        if (ReminderScreenBox.SelectedIndex < 0)
+        {
+            ReminderScreenBox.SelectedValue = ScreenTargets.PrimaryDeviceName;
+        }
     }
 
     // ---------- Saving ----------
@@ -293,6 +331,12 @@ public partial class SettingsView : UserControl, IPageView
         settings.CloseToTray = CloseToTrayToggle.IsChecked == true;
         settings.ShowSunrise = ShowSunriseToggle.IsChecked == true;
         settings.RefreshLocationDaily = RefreshLocationToggle.IsChecked == true;
+
+        if (DisplaysPanel.Visibility == Visibility.Visible)
+        {
+            settings.AppWindowScreen = WindowScreenBox.SelectedValue as string;
+            settings.ReminderScreen = ReminderScreenBox.SelectedValue as string;
+        }
 
         settings.CalculationMethodId = MethodBox.SelectedValue as string ?? CalculationMethodCatalog.DefaultId;
         settings.AsrMadhab = MadhabHanafi.IsChecked == true ? AsrMadhab.Hanafi : AsrMadhab.Shafii;
@@ -769,6 +813,13 @@ public partial class SettingsView : UserControl, IPageView
         UpdateLocationUi();
         RefreshDataSummary();
         BuildBackupList();
+        if (DiscardButton.Visibility != Visibility.Visible)
+        {
+            _loading = true;
+            SyncScreenChoices(resetSelection: false);
+            _loading = false;
+        }
+
         VersionText.Text = $"Version {typeof(SettingsView).Assembly.GetName().Version?.ToString(3) ?? "1.0.0"} · " +
                            $"database schema v{_services.Settings.SchemaVersion}";
         PathsText.Text = $"Database: {AppPaths.DatabasePath}\nBackups: {AppPaths.BackupDirectory}\nExports: {AppPaths.ExportsDirectory}";

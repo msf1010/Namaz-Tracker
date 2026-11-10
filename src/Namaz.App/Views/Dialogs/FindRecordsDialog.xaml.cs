@@ -18,6 +18,7 @@ public partial class FindRecordsDialog : Window
         _services = services;
         InitializeComponent();
         ThemeManager.ApplyToWindow(this);
+        WindowMotion.Attach(this);
 
         var today = services.Schedule.TodayDate;
         FromBox.Text = today.AddMonths(-3).ToString("yyyy-MM-dd");

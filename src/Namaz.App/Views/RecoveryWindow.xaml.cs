@@ -20,6 +20,7 @@ public partial class RecoveryWindow : Window
 
         InitializeComponent();
         ThemeManager.ApplyToWindow(this);
+        WindowMotion.Attach(this);
 
         var lastSeen = services.State.LastHeartbeat;
         LastSeenText.Text = lastSeen is null

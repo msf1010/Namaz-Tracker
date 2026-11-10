@@ -10,6 +10,7 @@ public partial class MessageDialog : Window
     {
         InitializeComponent();
         ThemeManager.ApplyToWindow(this);
+        WindowMotion.Attach(this);
     }
 
     public static void Show(Window? owner, string title, string message, string okText = "OK")

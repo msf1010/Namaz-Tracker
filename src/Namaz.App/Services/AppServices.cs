@@ -209,6 +209,12 @@ public sealed class AppServices : IDisposable
         ConfirmationSource source = ConfirmationSource.Manual,
         DateTimeOffset? confirmedAt = null)
     {
+        occurrence = Persist(occurrence);
+        if (occurrence.Id <= 0)
+        {
+            return;
+        }
+
         var confirmed = status == PrayerStatus.Prayed ? (DateTimeOffset?)(confirmedAt ?? Now) : null;
         Occurrences.UpdateStatus(occurrence.Id, status, status == PrayerStatus.Unknown ? ConfirmationSource.None : source,
             confirmed, retroactive, notes, updateNotes: true);
@@ -224,9 +230,30 @@ public sealed class AppServices : IDisposable
     public async Task MarkPrayedAsync(PrayerOccurrence occurrence, bool retroactive = false,
         ConfirmationSource source = ConfirmationSource.Manual)
     {
+        occurrence = Persist(occurrence);
+        if (occurrence.Id <= 0)
+        {
+            return;
+        }
+
         Occurrences.UpdateStatus(occurrence.Id, PrayerStatus.Prayed, source, Now, retroactive);
         await Reminders.NotifyResolvedAsync(occurrence.Id);
         RaiseStateChanged();
+    }
+
+    /// <summary>History builds lightweight preview rows for days that were never recorded; saving
+    /// an edit must materialise the row first or the update would silently match nothing.</summary>
+    private PrayerOccurrence Persist(PrayerOccurrence occurrence)
+    {
+        if (occurrence.Id > 0)
+        {
+            return occurrence;
+        }
+
+        Occurrences.InsertMissing(new[] { occurrence });
+        return occurrence.Id > 0
+            ? occurrence
+            : Occurrences.GetByPrayerDate(occurrence.LocalDate, occurrence.Prayer) ?? occurrence;
     }
 
     public IReadOnlyList<PrayerOccurrence> PrepareRecovery()
