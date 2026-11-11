@@ -24,6 +24,8 @@
     <SolidColorBrush x:Key="WarningSoft" Color="#FDF0D5"/>
     <SolidColorBrush x:Key="Danger" Color="#B42318"/>
     <SolidColorBrush x:Key="DangerSoft" Color="#FDE4E1"/>
+    <SolidColorBrush x:Key="Qaza" Color="#C2410C"/>
+    <SolidColorBrush x:Key="QazaSoft" Color="#FFEDD5"/>
     <SolidColorBrush x:Key="Info" Color="#1D4ED8"/>
     <SolidColorBrush x:Key="InfoSoft" Color="#E3EBFD"/>
     <SolidColorBrush x:Key="Unknown" Color="#7C8794"/>

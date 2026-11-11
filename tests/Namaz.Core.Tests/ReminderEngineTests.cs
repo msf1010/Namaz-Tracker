@@ -53,6 +53,18 @@ public class ReminderEngineTests
             }
             return Task.CompletedTask;
         }
+
+        public Task MarkNotRecordedAsync(long occurrenceId, DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+        {
+            var occurrence = Occurrences.First(o => o.Id == occurrenceId);
+            if (occurrence.IsUnresolved)
+            {
+                occurrence.Status = PrayerStatus.Unknown;
+                occurrence.ConfirmedAt = null;
+                occurrence.ConfirmationSource = ConfirmationSource.None;
+            }
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Harness
@@ -63,6 +75,7 @@ public class ReminderEngineTests
         public ReminderPolicy Policy { get; set; }
         public List<ReminderDueEventArgs> Raised { get; } = new();
         public List<long> Withdrawn { get; } = new();
+        public Func<PrayerOccurrence, DateTimeOffset?> WindowEndProvider { get; set; }
 
         public Harness(DateTimeOffset now, ReminderPolicy? policy = null)
         {
@@ -76,7 +89,14 @@ public class ReminderEngineTests
                 PrayerEnabled = new[] { true, true, true, true, true }
             };
 
-            Engine = new ReminderEngine(Store, Clock, () => Policy, () => TimeZoneInfo.Utc);
+            WindowEndProvider = occurrence => Store.Occurrences
+                .Where(o => o.Prayer.IsObligatory() && o.Scheduled > occurrence.Scheduled)
+                .OrderBy(o => o.Scheduled)
+                .Select(o => (DateTimeOffset?)o.Scheduled)
+                .FirstOrDefault();
+
+            Engine = new ReminderEngine(Store, Clock, () => Policy, () => TimeZoneInfo.Utc,
+                o => WindowEndProvider(o));
             Engine.ReminderDue += (_, e) => Raised.Add(e);
             Engine.ReminderWithdrawn += (_, id) => Withdrawn.Add(id);
         }
@@ -311,16 +331,74 @@ public class ReminderEngineTests
     }
 
     [Fact]
-    public async Task OverduePrayerFromYesterday_IsRemindedOnce()
+    public async Task OverduePrayerFromYesterday_IsNotRemindedAfterItsWindow()
     {
         var h = new Harness(Now);
         h.Add(Prayer.Isha, Now.AddDays(-1), 1);
+        h.Add(Prayer.Fajr, Now.AddHours(-3), 2, PrayerStatus.Prayed);
 
         await h.Engine.TickAsync();
         h.Clock.UtcNow = Now.AddMinutes(10);
         await h.Engine.TickAsync();
 
+        Assert.Empty(h.Raised);
+    }
+
+    [Fact]
+    public async Task Prayer_IsRemindedWhileItsWindowIsOpen()
+    {
+        var h = new Harness(Now);
+        h.Add(Prayer.Asr, Now.AddMinutes(-30), 3);
+        h.Add(Prayer.Maghrib, Now.AddHours(2), 4);
+
+        await h.Engine.TickAsync();
+
+        var due = Assert.Single(h.Raised);
+        Assert.Equal(Prayer.Asr, due.Prayer);
+    }
+
+    [Fact]
+    public async Task Prayer_IsNotRemindedOnceTheNextPrayerHasStarted()
+    {
+        var h = new Harness(Now);
+        var asr = h.Add(Prayer.Asr, Now.AddHours(-3), 3);
+        h.Add(Prayer.Maghrib, Now.AddMinutes(-5), 4, PrayerStatus.Prayed);
+
+        await h.Engine.TickAsync();
+
+        Assert.Empty(h.Raised);
+        Assert.Equal(PrayerStatus.Unknown, asr.Status);
+    }
+
+    [Fact]
+    public async Task PendingPrayer_ReturnsToNotRecordedWhenItsWindowCloses()
+    {
+        var h = new Harness(Now);
+        var asr = h.Add(Prayer.Asr, Now.AddHours(-2), 3, PrayerStatus.Pending);
+        h.Add(Prayer.Maghrib, Now.AddMinutes(-5), 4, PrayerStatus.Prayed);
+
+        await h.Engine.TickAsync();
+
+        Assert.Equal(PrayerStatus.Unknown, asr.Status);
+        Assert.Empty(h.Raised);
+    }
+
+    [Fact]
+    public async Task ActivePopup_IsWithdrawnWhenItsWindowCloses()
+    {
+        var h = new Harness(Now);
+        h.Add(Prayer.Asr, Now.AddMinutes(-25), 3);
+        h.Add(Prayer.Maghrib, Now.AddMinutes(5), 4);
+
+        await h.Engine.TickAsync();
         Assert.Single(h.Raised);
+
+        h.Clock.UtcNow = Now.AddMinutes(6);
+        await h.Engine.TickAsync();
+
+        Assert.Single(h.Withdrawn);
+        Assert.Contains(h.Raised, e => e.Prayer == Prayer.Maghrib);
+        Assert.DoesNotContain(h.Raised, e => e.Prayer == Prayer.Asr && e.AttemptNumber > 1);
     }
 
     [Fact]

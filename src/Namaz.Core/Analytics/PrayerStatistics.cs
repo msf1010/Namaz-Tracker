@@ -13,11 +13,11 @@ public sealed class PrayerCounts
     public int Total { get; init; }
     public int Prayed { get; init; }
     public int Missed { get; init; }
-    public int Excused { get; init; }
+    public int Qaza { get; init; }
     public int Pending { get; init; }
     public int Unknown { get; init; }
 
-    public int Recorded => Prayed + Missed + Excused;
+    public int Recorded => Prayed + Missed + Qaza;
 
     public double ConsistencyPercent => Recorded == 0 ? 0 : Math.Round(Prayed * 100.0 / Recorded, 1);
 }
@@ -28,7 +28,7 @@ public sealed class DayStatistics
     public int Total { get; init; }
     public int Prayed { get; init; }
     public int Missed { get; init; }
-    public int Excused { get; init; }
+    public int Qaza { get; init; }
     public int Pending { get; init; }
     public int Unknown { get; init; }
     public double Percent => Total == 0 ? 0 : Math.Round(Prayed * 100.0 / Total, 1);
@@ -70,7 +70,7 @@ public sealed class PrayerStatistics
                     Total = items.Count,
                     Prayed = items.Count(o => o.Status == PrayerStatus.Prayed),
                     Missed = items.Count(o => o.Status == PrayerStatus.Missed),
-                    Excused = items.Count(o => o.Status == PrayerStatus.Excused),
+                    Qaza = items.Count(o => o.Status == PrayerStatus.Qaza),
                     Pending = items.Count(o => o.Status == PrayerStatus.Pending),
                     Unknown = items.Count(o => o.Status == PrayerStatus.Unknown)
                 };
@@ -107,7 +107,7 @@ public sealed class PrayerStatistics
             Total = items.Count,
             Prayed = items.Count(o => o.Status == PrayerStatus.Prayed),
             Missed = items.Count(o => o.Status == PrayerStatus.Missed),
-            Excused = items.Count(o => o.Status == PrayerStatus.Excused),
+            Qaza = items.Count(o => o.Status == PrayerStatus.Qaza),
             Pending = items.Count(o => o.Status == PrayerStatus.Pending),
             Unknown = items.Count(o => o.Status == PrayerStatus.Unknown)
         };

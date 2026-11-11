@@ -18,17 +18,20 @@
 
             <TextBlock Text="STATUS" Style="{StaticResource Caption}" Margin="0,18,0,6"/>
             <Border Background="{DynamicResource SurfaceMuted}" CornerRadius="9" Padding="3">
-                <UniformGrid Columns="4">
+                <UniformGrid Rows="2" Columns="2">
                     <RadioButton x:Name="PrayedOption" GroupName="Status" Content="Prayed"
                                  Style="{StaticResource Segment}" Checked="Status_Checked"/>
-                    <RadioButton x:Name="MissedOption" GroupName="Status" Content="Missed"
+                    <RadioButton x:Name="QazaOption" GroupName="Status" Content="Qaza"
                                  Style="{StaticResource Segment}" Checked="Status_Checked"/>
-                    <RadioButton x:Name="ExcusedOption" GroupName="Status" Content="Excused"
+                    <RadioButton x:Name="MissedOption" GroupName="Status" Content="Missed"
                                  Style="{StaticResource Segment}" Checked="Status_Checked"/>
                     <RadioButton x:Name="UnknownOption" GroupName="Status" Content="Not recorded"
                                  Style="{StaticResource Segment}" Checked="Status_Checked"/>
                 </UniformGrid>
             </Border>
+            <TextBlock x:Name="QazaHint" Style="{StaticResource Caption}" Margin="2,6,0,0"
+                       TextWrapping="Wrap" Visibility="Collapsed"
+                       Text="Qaza means it was missed and will be made up later. It stops reminders and is never counted as prayed."/>
 
             <StackPanel x:Name="ConfirmedPanel" Margin="0,16,0,0">
                 <TextBlock Text="CONFIRMED AT" Style="{StaticResource Caption}" Margin="0,0,0,6"/>

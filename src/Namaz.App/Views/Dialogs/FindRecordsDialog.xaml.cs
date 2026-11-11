@@ -32,8 +32,8 @@ public partial class FindRecordsDialog : Window
 
         StatusBox.Items.Add("Any status");
         StatusBox.Items.Add("Prayed");
+        StatusBox.Items.Add("Qaza (to make up)");
         StatusBox.Items.Add("Missed");
-        StatusBox.Items.Add("Excused");
         StatusBox.Items.Add("Not recorded");
         StatusBox.Items.Add("Awaiting confirmation");
         PrayerBox.SelectedIndex = 0;
@@ -96,8 +96,8 @@ public partial class FindRecordsDialog : Window
         var status = StatusBox.SelectedIndex switch
         {
             1 => PrayerStatus.Prayed,
-            2 => PrayerStatus.Missed,
-            3 => PrayerStatus.Excused,
+            2 => PrayerStatus.Qaza,
+            3 => PrayerStatus.Missed,
             4 => PrayerStatus.Unknown,
             5 => PrayerStatus.Pending,
             _ => (PrayerStatus?)null
@@ -212,7 +212,7 @@ public partial class FindRecordsDialog : Window
             {
                 PrayerStatus.Prayed => soft ? "SuccessSoft" : "Success",
                 PrayerStatus.Missed => soft ? "DangerSoft" : "Danger",
-                PrayerStatus.Excused => soft ? "InfoSoft" : "Info",
+                PrayerStatus.Qaza => soft ? "QazaSoft" : "Qaza",
                 PrayerStatus.Pending => soft ? "WarningSoft" : "Warning",
                 _ => soft ? "UnknownSoft" : "Unknown"
             };

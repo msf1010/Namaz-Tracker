@@ -399,6 +399,25 @@ public sealed class OccurrenceRepository : IReminderStore
         return result;
     }
 
+    public Task MarkNotRecordedAsync(long occurrenceId, DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+    {
+        using var connection = _database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE occurrences SET
+                status = $unknown,
+                confirmed_utc = NULL,
+                confirmation_source = 0,
+                updated_utc = $updated
+            WHERE id = $id AND status IN (0, 1);
+            """;
+        command.Parameters.AddWithValue("$unknown", (int)PrayerStatus.Unknown);
+        command.Parameters.AddWithValue("$updated", DbConvert.Iso(nowUtc));
+        command.Parameters.AddWithValue("$id", occurrenceId);
+        command.ExecuteNonQuery();
+        return Task.CompletedTask;
+    }
+
     private static PrayerOccurrence Read(SqliteDataReader reader)
     {
         var localText = reader.GetString(4);
@@ -425,7 +444,7 @@ public sealed class OccurrenceRepository : IReminderStore
             },
             CalculationMethodId = reader.GetString(15),
             Madhab = (AsrMadhab)reader.GetInt32(16),
-            Status = (PrayerStatus)reader.GetInt32(17),
+            Status = ReadStatus(reader.GetInt32(17)),
             ConfirmedAt = reader.IsDBNull(18) ? null : DbConvert.ParseInstant(reader.GetString(18)),
             ConfirmationSource = (ConfirmationSource)reader.GetInt32(19),
             IsRetroactive = reader.GetInt32(20) != 0,
@@ -435,4 +454,13 @@ public sealed class OccurrenceRepository : IReminderStore
             UpdatedAt = DbConvert.ParseInstant(reader.GetString(24))
         };
     }
+
+    /// <summary>Status 4 was "Excused" in older builds. It is retired, so such rows are
+    /// surfaced as Missed instead of an undefined enum value.</summary>
+    private static PrayerStatus ReadStatus(int raw) => raw switch
+    {
+        4 => PrayerStatus.Missed,
+        _ when Enum.IsDefined(typeof(PrayerStatus), raw) => (PrayerStatus)raw,
+        _ => PrayerStatus.Unknown
+    };
 }

@@ -117,6 +117,19 @@ public partial class RecoveryWindow : Window
             prayed.Click += (_, _) => Resolve(occurrence, PrayerStatus.Prayed);
             right.Children.Add(prayed);
 
+            var qaza = new Button
+            {
+                Content = "Qaza",
+                Style = (Style)FindResource("GhostButton"),
+                Padding = new Thickness(10, 4, 10, 4),
+                FontSize = 12,
+                Margin = new Thickness(5, 0, 0, 0),
+                Tag = occurrence,
+                ToolTip = "Missed, will be made up later"
+            };
+            qaza.Click += (_, _) => Resolve(occurrence, PrayerStatus.Qaza);
+            right.Children.Add(qaza);
+
             var missed = new Button
             {
                 Content = "Missed",
@@ -128,18 +141,6 @@ public partial class RecoveryWindow : Window
             };
             missed.Click += (_, _) => Resolve(occurrence, PrayerStatus.Missed);
             right.Children.Add(missed);
-
-            var excused = new Button
-            {
-                Content = "Excused",
-                Style = (Style)FindResource("GhostButton"),
-                Padding = new Thickness(10, 4, 10, 4),
-                FontSize = 12,
-                Margin = new Thickness(5, 0, 0, 0),
-                Tag = occurrence
-            };
-            excused.Click += (_, _) => Resolve(occurrence, PrayerStatus.Excused);
-            right.Children.Add(excused);
         }
         else
         {
@@ -166,21 +167,21 @@ public partial class RecoveryWindow : Window
         {
             PrayerStatus.Prayed => "Success",
             PrayerStatus.Missed => "Danger",
-            PrayerStatus.Excused => "Info",
+            PrayerStatus.Qaza => "Qaza",
             _ => "Unknown"
         };
         var softKey = status switch
         {
             PrayerStatus.Prayed => "SuccessSoft",
             PrayerStatus.Missed => "DangerSoft",
-            PrayerStatus.Excused => "InfoSoft",
+            PrayerStatus.Qaza => "QazaSoft",
             _ => "UnknownSoft"
         };
 
         return new Border
         {
             Background = (Brush)FindResource(softKey),
-            CornerRadius = new CornerRadius(999),
+            CornerRadius = new CornerRadius(5),
             Padding = new Thickness(9, 3, 9, 3),
             Child = new TextBlock
             {

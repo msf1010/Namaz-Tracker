@@ -47,7 +47,8 @@ public sealed class ReminderHost : IDisposable
                 var policy = _settings().ToReminderPolicy();
                 return policy;
             },
-            () => _schedule.Zone);
+            () => _schedule.Zone,
+            occurrence => _schedule.WindowEndsAt(occurrence));
 
         _engine.ReminderDue += (_, args) => Dispatch(() => ReminderDue?.Invoke(this, args));
         _engine.ReminderWithdrawn += (_, id) => Dispatch(() => ReminderWithdrawn?.Invoke(this, id));
@@ -89,10 +90,9 @@ public sealed class ReminderHost : IDisposable
 
             var paused = !_settings().RemindersEnabled || _settings().RemindersPaused;
             await _engine.SetPausedAsync(paused);
-            if (!paused)
-            {
-                await _engine.TickAsync();
-            }
+            // The tick still runs while paused: it closes popups and returns prayers whose
+            // window has ended to Not recorded, without raising new reminders.
+            await _engine.TickAsync();
 
             if (_clock.UtcNow - _lastHeartbeatWrite > TimeSpan.FromSeconds(45))
             {

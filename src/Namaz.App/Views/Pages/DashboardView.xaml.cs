@@ -26,6 +26,22 @@ public partial class DashboardView : UserControl, IPageView
 
     private void OnThemeApplied(object? sender, EventArgs e) => Refresh();
 
+    /// <summary>Refreshes only the next-prayer countdown so it ticks like the sidebar
+    /// instead of waiting for the next state change.</summary>
+    public void UpdateCountdown()
+    {
+        var next = _services.Schedule.NextPrayer;
+        if (next is null)
+        {
+            return;
+        }
+
+        var remaining = next.Time - _services.Now;
+        NextCountdown.Text = remaining <= TimeSpan.Zero
+            ? "The time has arrived"
+            : $"in {PrayerScheduleService.FormatCountdown(remaining)}";
+    }
+
     public void Refresh()
     {
         var today = _services.Schedule.TodayDate;
@@ -57,10 +73,7 @@ public partial class DashboardView : UserControl, IPageView
             NextName.Text = next.Prayer.ToDisplayName();
             NextArabic.Text = next.Prayer.ToArabicName();
             NextTime.Text = PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat);
-            var remaining = next.Time - _services.Now;
-            NextCountdown.Text = remaining <= TimeSpan.Zero
-                ? "The time has arrived"
-                : $"in {PrayerScheduleService.FormatCountdown(remaining)}";
+            UpdateCountdown();
             NextDetail.Text = $"{next.Time:dddd} at {PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)}";
             TomorrowPill.Visibility = next.IsTomorrow ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -70,13 +83,15 @@ public partial class DashboardView : UserControl, IPageView
         var obligatory = records.Where(r => r.Prayer.IsObligatory()).ToList();
         var prayed = obligatory.Count(r => r.Status == PrayerStatus.Prayed);
         var missed = obligatory.Count(r => r.Status == PrayerStatus.Missed);
-        var excused = obligatory.Count(r => r.Status == PrayerStatus.Excused);
+        var qaza = obligatory.Count(r => r.Status == PrayerStatus.Qaza);
         var pending = obligatory.Count(r => r.Status == PrayerStatus.Pending);
         var unknown = obligatory.Count(r => r.Status == PrayerStatus.Unknown);
+        var qazaText = qaza > 0 ? $" · {qaza} qaza" : string.Empty;
 
         ProgressCount.Text = $"{prayed} of 5";
         ProgressPercent.Text = $"{Math.Round(prayed * 100.0 / 5)}%";
-        ProgressSummary.Text = $"{prayed} prayed · {pending + unknown} awaiting · {missed} missed · {excused} excused";
+        ProgressSummary.Text =
+            $"{prayed} prayed · {pending + unknown} awaiting · {missed} missed{qazaText}";
         ReminderSummary.Text = _services.Settings.RemindersPaused || !_services.Settings.RemindersEnabled
             ? "Reminders are paused"
             : $"Reminders active · every {_services.Settings.ReminderIntervalMinutes} min";
@@ -92,7 +107,8 @@ public partial class DashboardView : UserControl, IPageView
             .Select(r => new PrayerCardVm(r, _services, now))
             .ToList();
 
-        TodaySubtitle.Text = $"{prayed} confirmed · {missed} missed · {excused} excused · {pending + unknown} awaiting";
+        TodaySubtitle.Text =
+            $"{prayed} confirmed · {missed} missed{qazaText} · {pending + unknown} awaiting";
 
         var attention = _services.UnresolvedForAttention()
             .Where(o => o.LocalDate < today)
@@ -139,7 +155,7 @@ public partial class DashboardView : UserControl, IPageView
         {
             PrayerStatus.Prayed => Resource("Success"),
             PrayerStatus.Missed => Resource("Danger"),
-            PrayerStatus.Excused => Resource("Info"),
+            PrayerStatus.Qaza => Resource("Qaza"),
             PrayerStatus.Pending => Resource("Warning"),
             _ => Resource("LineStrong")
         };
@@ -153,6 +169,16 @@ public partial class DashboardView : UserControl, IPageView
         {
             var retroactive = vm.Occurrence.LocalDate < _services.Schedule.TodayDate;
             await _services.MarkPrayedAsync(vm.Occurrence, retroactive);
+            Refresh();
+        }
+    }
+
+    private void Qaza_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerCardVm vm })
+        {
+            var retroactive = vm.Occurrence.LocalDate < _services.Schedule.TodayDate;
+            _services.MarkStatus(vm.Occurrence, PrayerStatus.Qaza, retroactive: retroactive);
             Refresh();
         }
     }
@@ -188,20 +214,20 @@ public partial class DashboardView : UserControl, IPageView
         }
     }
 
+    private void AttentionQaza_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerOccurrence occurrence })
+        {
+            _services.MarkStatus(occurrence, PrayerStatus.Qaza, retroactive: true);
+            Refresh();
+        }
+    }
+
     private void AttentionMissed_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: PrayerOccurrence occurrence })
         {
             _services.MarkStatus(occurrence, PrayerStatus.Missed, retroactive: true);
-            Refresh();
-        }
-    }
-
-    private void AttentionExcused_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: PrayerOccurrence occurrence })
-        {
-            _services.MarkStatus(occurrence, PrayerStatus.Excused, retroactive: true);
             Refresh();
         }
     }
@@ -269,7 +295,7 @@ public partial class DashboardView : UserControl, IPageView
             {
                 PrayerStatus.Prayed => "SuccessSoft",
                 PrayerStatus.Missed => "DangerSoft",
-                PrayerStatus.Excused => "InfoSoft",
+                PrayerStatus.Qaza => "QazaSoft",
                 PrayerStatus.Pending => "WarningSoft",
                 _ => "UnknownSoft"
             });
@@ -277,7 +303,7 @@ public partial class DashboardView : UserControl, IPageView
             {
                 PrayerStatus.Prayed => "Success",
                 PrayerStatus.Missed => "Danger",
-                PrayerStatus.Excused => "Info",
+                PrayerStatus.Qaza => "Qaza",
                 PrayerStatus.Pending => "Warning",
                 _ => "Unknown"
             });
@@ -288,7 +314,7 @@ public partial class DashboardView : UserControl, IPageView
                     "Confirmed " + PrayerScheduleService.FormatTime(
                         confirmed.ToOffset(occurrence.Scheduled.Offset), services.Settings.ClockFormat),
                 PrayerStatus.Missed => "Marked as missed",
-                PrayerStatus.Excused => "Marked as excused",
+                PrayerStatus.Qaza => "Will be made up later",
                 PrayerStatus.Pending => "Not yet prayed",
                 _ => occurrence.Scheduled <= now ? "Awaiting your update" : "Not due yet"
             };
@@ -298,7 +324,7 @@ public partial class DashboardView : UserControl, IPageView
                 Detail += " · " + occurrence.Notes;
             }
 
-            PrayedButtonVisibility = occurrence.Status.IsResolved() ? Visibility.Collapsed : Visibility.Visible;
+            OutcomeButtonsVisibility = occurrence.Status.IsResolved() ? Visibility.Collapsed : Visibility.Visible;
             OptionalNote = occurrence.Prayer.IsObligatory()
                 ? string.Empty
                 : "Optional night prayer · never reminded";
@@ -316,7 +342,7 @@ public partial class DashboardView : UserControl, IPageView
         public string OptionalNote { get; }
         public Brush StatusBackground { get; }
         public Brush StatusForeground { get; }
-        public Visibility PrayedButtonVisibility { get; }
+        public Visibility OutcomeButtonsVisibility { get; }
         public Visibility OptionalNoteVisibility { get; }
     }
 

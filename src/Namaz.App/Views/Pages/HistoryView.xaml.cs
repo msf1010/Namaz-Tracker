@@ -252,11 +252,12 @@ public partial class HistoryView : UserControl, IPageView
         var obligatory = records?.Where(r => r.Prayer.IsObligatory()).ToList();
         var prayed = obligatory?.Count(r => r.Status == PrayerStatus.Prayed) ?? 0;
         var missed = obligatory?.Count(r => r.Status == PrayerStatus.Missed) ?? 0;
-        var excused = obligatory?.Count(r => r.Status == PrayerStatus.Excused) ?? 0;
+        var qaza = obligatory?.Count(r => r.Status == PrayerStatus.Qaza) ?? 0;
         var awaiting = obligatory?.Count(r => r.Status.IsUnresolved()) ?? 0;
+        var qazaText = qaza > 0 ? $" · {qaza} qaza" : string.Empty;
         cell.ToolTip = records is null
             ? date.ToString("dddd, d MMMM yyyy") + " · no records"
-            : $"{date:dddd, d MMMM yyyy} · {prayed} prayed · {missed} missed · {excused} excused · {awaiting} awaiting";
+            : $"{date:dddd, d MMMM yyyy} · {prayed} prayed · {missed} missed{qazaText} · {awaiting} awaiting";
 
         if (records?.FirstOrDefault(r => r.Prayer == Prayer.Tahajjud) is { Status: PrayerStatus.Prayed })
         {
@@ -423,7 +424,8 @@ public partial class HistoryView : UserControl, IPageView
             });
         }
 
-        var location = records.FirstOrDefault()?.Location ?? _services.Location;
+        var snapshot = records.FirstOrDefault(r => r.Id > 0);
+        var location = snapshot?.Location ?? records.FirstOrDefault()?.Location ?? _services.Location;
         var header = new Border
         {
             Style = (Style)FindResource("Card"),
@@ -446,9 +448,9 @@ public partial class HistoryView : UserControl, IPageView
             Style = (Style)FindResource("Muted"),
             Margin = new Thickness(0, 4, 0, 0)
         });
-        if (records.Count > 0)
+        if (snapshot is not null)
         {
-            var method = CalculationMethodCatalog.Get(records[0].CalculationMethodId);
+            var method = CalculationMethodCatalog.Get(snapshot.CalculationMethodId);
             headerStack.Children.Add(new TextBlock
             {
                 Text = $"Snapshotted with {method.Name} · this day keeps its original times and location.",
@@ -525,7 +527,7 @@ public partial class HistoryView : UserControl, IPageView
                     "Confirmed at " + PrayerScheduleService.FormatTime(
                         confirmed.ToOffset(occurrence.Scheduled.Offset), _services.Settings.ClockFormat),
                 PrayerStatus.Missed => "Marked as missed",
-                PrayerStatus.Excused => "Marked as excused",
+                PrayerStatus.Qaza => "Marked as qaza · will be made up later",
                 PrayerStatus.Pending => "Awaiting confirmation",
                 _ => "Not recorded — silence is never treated as missed"
             };
@@ -619,8 +621,9 @@ public partial class HistoryView : UserControl, IPageView
         var total = obligatory?.Count ?? 0;
         var prayed = obligatory?.Count(r => r.Status == PrayerStatus.Prayed) ?? 0;
         var missed = obligatory?.Count(r => r.Status == PrayerStatus.Missed) ?? 0;
-        var excused = obligatory?.Count(r => r.Status == PrayerStatus.Excused) ?? 0;
-        var recorded = prayed + missed + excused;
+        var qaza = obligatory?.Count(r => r.Status == PrayerStatus.Qaza) ?? 0;
+        var recorded = prayed + missed + qaza;
+        var qazaText = qaza > 0 ? $" · {qaza} qaza" : string.Empty;
         var rate = recorded == 0 ? 0 : Math.Round(prayed * 100.0 / recorded, 0);
 
         var card = new Border
@@ -656,7 +659,7 @@ public partial class HistoryView : UserControl, IPageView
         {
             Text = total == 0
                 ? "No records yet"
-                : $"{prayed} prayed · {missed} missed · {excused} excused",
+                : $"{prayed} prayed · {missed} missed{qazaText}",
             Style = (Style)FindResource("Caption"),
             Margin = new Thickness(0, 3, 0, 8)
         });
@@ -733,10 +736,11 @@ public partial class HistoryView : UserControl, IPageView
 
         var obligatory = records.Where(r => r.Prayer.IsObligatory()).ToList();
         var prayed = obligatory.Count(r => r.Status == PrayerStatus.Prayed);
+        var qaza = obligatory.Count(r => r.Status == PrayerStatus.Qaza);
         var resolved = obligatory.Count(r => r.Status.IsResolved());
         var awaiting = obligatory.Count(r => r.Status.IsUnresolved());
 
-        DetailStack.Children.Add(BuildSummaryStrip(prayed, resolved, awaiting));
+        DetailStack.Children.Add(BuildSummaryStrip(prayed, qaza, resolved, awaiting));
         DetailStack.Children.Add(new Border
         {
             Height = 1,
@@ -749,19 +753,27 @@ public partial class HistoryView : UserControl, IPageView
             DetailStack.Children.Add(BuildDetailRow(prayer, records.FirstOrDefault(r => r.Prayer == prayer), isFuture));
         }
 
-        var location = records[0].Location;
-        var method = CalculationMethodCatalog.Get(records[0].CalculationMethodId);
+        var snapshot = records.FirstOrDefault(r => r.Id > 0) ?? records[0];
+        var location = snapshot.Location;
+        var method = CalculationMethodCatalog.Get(snapshot.CalculationMethodId);
+        var stored = records.Count(r => r.Id > 0);
         DetailStack.Children.Add(new TextBlock
         {
-            Text = $"Times for this day were saved with {location.DisplayName} ({location.CoordinatesText}) using {method.Name}. " +
-                   "Changing city, method or offsets later will not rewrite them.",
+            Text = stored == 0
+                ? $"This day has no saved record yet. The times above are calculated from " +
+                  $"{location.DisplayName} ({location.CoordinatesText}) using {method.Name}."
+                : stored < records.Count
+                    ? "Saved prayers keep their original times and location. Prayers still not recorded " +
+                      "are previewed with your current settings; editing one saves it."
+                    : $"Times for this day were saved with {location.DisplayName} ({location.CoordinatesText}) " +
+                      $"using {method.Name}. Changing city, method or offsets later will not rewrite them.",
             Style = (Style)FindResource("Caption"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 0)
         });
     }
 
-    private Border BuildSummaryStrip(int prayed, int resolved, int awaiting)
+    private Border BuildSummaryStrip(int prayed, int qaza, int resolved, int awaiting)
     {
         var border = new Border
         {
@@ -774,10 +786,12 @@ public partial class HistoryView : UserControl, IPageView
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
 
         AddSummaryCell(grid, 0, prayed.ToString(), "prayed", prayed == 5 ? "Success" : "TextPrimary");
-        AddSummaryCell(grid, 1, resolved.ToString(), "recorded", "TextPrimary");
-        AddSummaryCell(grid, 2, awaiting.ToString(), "awaiting", awaiting > 0 ? "Warning" : "TextPrimary");
+        AddSummaryCell(grid, 1, qaza.ToString(), "qaza", qaza > 0 ? "Qaza" : "TextPrimary");
+        AddSummaryCell(grid, 2, resolved.ToString(), "recorded", "TextPrimary");
+        AddSummaryCell(grid, 3, awaiting.ToString(), "awaiting", awaiting > 0 ? "Warning" : "TextPrimary");
 
         border.Child = grid;
         return border;
@@ -871,7 +885,8 @@ public partial class HistoryView : UserControl, IPageView
                       (occurrence.IsRetroactive ? " · added retroactively" : string.Empty)
                     : "Prayed",
                 PrayerStatus.Missed => "Marked as missed by you" + (occurrence.IsRetroactive ? " · retroactively" : string.Empty),
-                PrayerStatus.Excused => "Marked as excused" + (occurrence.IsRetroactive ? " · retroactively" : string.Empty),
+                PrayerStatus.Qaza => "Marked as qaza · to be made up later" +
+                                     (occurrence.IsRetroactive ? " · retroactively" : string.Empty),
                 PrayerStatus.Pending => "Awaiting your confirmation",
                 _ => "Not recorded. Silence is never treated as a missed prayer."
             };
@@ -924,6 +939,19 @@ public partial class HistoryView : UserControl, IPageView
                 prayedButton.Click += MarkPrayed_Click;
                 actions.Children.Add(prayedButton);
 
+                var qazaButton = new Button
+                {
+                    Content = "Qaza",
+                    Style = (Style)FindResource("GhostButton"),
+                    Padding = new Thickness(10, 5, 10, 5),
+                    FontSize = 12,
+                    Margin = new Thickness(6, 0, 0, 0),
+                    Tag = occurrence,
+                    ToolTip = "Missed, will be made up later"
+                };
+                qazaButton.Click += MarkQaza_Click;
+                actions.Children.Add(qazaButton);
+
                 var missedButton = new Button
                 {
                     Content = "Missed",
@@ -974,6 +1002,15 @@ public partial class HistoryView : UserControl, IPageView
         }
     }
 
+    private void MarkQaza_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PrayerOccurrence occurrence })
+        {
+            _services.MarkStatus(occurrence, PrayerStatus.Qaza,
+                retroactive: occurrence.LocalDate < _services.Schedule.TodayDate);
+        }
+    }
+
     private void MarkMissed_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: PrayerOccurrence occurrence })
@@ -1005,26 +1042,37 @@ public partial class HistoryView : UserControl, IPageView
 
     // ---------- Helpers ----------
 
-    /// <summary>Uses persisted rows for past days (so what you see is what was recorded) and
-    /// calculates a preview for days that have not been materialized yet.</summary>
+    /// <summary>Uses persisted rows for past days (so what you see is what was recorded), fills
+    /// prayers that were never materialized with calculated entries so they stay editable, and
+    /// calculates the whole day when nothing has been recorded yet.</summary>
     private IReadOnlyList<PrayerOccurrence> DayRecords(DateOnly date)
     {
         var today = _services.Schedule.TodayDate;
-        if (date <= today)
+        var existing = date <= today
+            ? _services.Occurrences.GetByDate(date)
+            : (IReadOnlyList<PrayerOccurrence>)Array.Empty<PrayerOccurrence>();
+
+        var location = existing.Count > 0 ? existing[0].Location : _services.Location;
+        if (location is null)
         {
-            var existing = _services.Occurrences.GetByDate(date);
-            if (existing.Count > 0)
-            {
-                return existing;
-            }
+            return existing;
         }
 
-        if (_services.Location is null)
+        var previews = PrayerCalendar.BuildDay(date, location, _services.Settings, _services.Now);
+        if (existing.Count == 0)
         {
-            return Array.Empty<PrayerOccurrence>();
+            return previews;
         }
 
-        return PrayerCalendar.BuildDay(date, _services.Location, _services.Settings, _services.Now);
+        // A day can hold only some rows, for example when the app was not running. Missing
+        // prayers are previewed from the day's recorded location; editing one saves it.
+        var records = new List<PrayerOccurrence>(previews.Count);
+        foreach (var preview in previews)
+        {
+            records.Add(existing.FirstOrDefault(r => r.Prayer == preview.Prayer) ?? preview);
+        }
+
+        return records;
     }
 
     private Border StatusPill(PrayerStatus status)
@@ -1032,7 +1080,7 @@ public partial class HistoryView : UserControl, IPageView
         return new Border
         {
             Background = SoftFor(status),
-            CornerRadius = new CornerRadius(999),
+            CornerRadius = new CornerRadius(5),
             Padding = new Thickness(8, 3, 8, 3),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
@@ -1158,7 +1206,7 @@ public partial class HistoryView : UserControl, IPageView
     {
         PrayerStatus.Prayed => "Success",
         PrayerStatus.Missed => "Danger",
-        PrayerStatus.Excused => "Info",
+        PrayerStatus.Qaza => "Qaza",
         PrayerStatus.Pending => "Warning",
         _ => "Unknown"
     });
@@ -1167,7 +1215,7 @@ public partial class HistoryView : UserControl, IPageView
     {
         PrayerStatus.Prayed => "SuccessSoft",
         PrayerStatus.Missed => "DangerSoft",
-        PrayerStatus.Excused => "InfoSoft",
+        PrayerStatus.Qaza => "QazaSoft",
         PrayerStatus.Pending => "WarningSoft",
         _ => "UnknownSoft"
     });

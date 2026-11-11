@@ -123,6 +123,9 @@
                         <TextBlock Text="Missed only" Style="{StaticResource Caption}"/>
                         <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource DangerSoft}"
                                 BorderBrush="{DynamicResource Danger}" BorderThickness="1" Margin="8,0,6,0"/>
+                        <TextBlock Text="Qaza only" Style="{StaticResource Caption}"/>
+                        <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource QazaSoft}"
+                                BorderBrush="{DynamicResource Qaza}" BorderThickness="1" Margin="8,0,6,0"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

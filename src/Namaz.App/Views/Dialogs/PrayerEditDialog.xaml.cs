@@ -26,8 +26,8 @@ public partial class PrayerEditDialog : Window
         (occurrence.Status switch
         {
             PrayerStatus.Prayed => PrayedOption,
+            PrayerStatus.Qaza => QazaOption,
             PrayerStatus.Missed => MissedOption,
-            PrayerStatus.Excused => ExcusedOption,
             _ => UnknownOption
         }).IsChecked = true;
 
@@ -36,7 +36,7 @@ public partial class PrayerEditDialog : Window
             : DateTimeOffset.Now);
         ConfirmedTimeBox.Text = time.ToString("HH:mm", CultureInfo.InvariantCulture);
         NotesBox.Text = occurrence.Notes ?? string.Empty;
-        UpdateConfirmedVisibility();
+        UpdateStatusPanels();
     }
 
     public PrayerStatus SelectedStatus { get; private set; } = PrayerStatus.Unknown;
@@ -61,13 +61,14 @@ public partial class PrayerEditDialog : Window
     {
         if (ConfirmedPanel is not null)
         {
-            UpdateConfirmedVisibility();
+            UpdateStatusPanels();
         }
     }
 
-    private void UpdateConfirmedVisibility()
+    private void UpdateStatusPanels()
     {
         ConfirmedPanel.Visibility = PrayedOption.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        QazaHint.Visibility = QazaOption.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -88,13 +89,13 @@ public partial class PrayerEditDialog : Window
             var wall = _occurrence.LocalDate.ToDateTime(TimeOnly.FromDateTime(time));
             ConfirmedAt = new DateTimeOffset(wall, _occurrence.Scheduled.Offset);
         }
+        else if (QazaOption.IsChecked == true)
+        {
+            SelectedStatus = PrayerStatus.Qaza;
+        }
         else if (MissedOption.IsChecked == true)
         {
             SelectedStatus = PrayerStatus.Missed;
-        }
-        else if (ExcusedOption.IsChecked == true)
-        {
-            SelectedStatus = PrayerStatus.Excused;
         }
         else
         {

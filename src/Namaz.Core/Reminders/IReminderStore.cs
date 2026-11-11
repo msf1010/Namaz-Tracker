@@ -24,4 +24,8 @@ public interface IReminderStore
         CancellationToken cancellationToken = default);
 
     Task MarkPendingAsync(long occurrenceId, DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns an unanswered prayer to <c>Unknown</c> ("not recorded") without
+    /// recording an outcome. Used once the prayer's window closes.</summary>
+    Task MarkNotRecordedAsync(long occurrenceId, DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
 }

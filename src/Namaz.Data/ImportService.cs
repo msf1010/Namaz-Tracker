@@ -310,12 +310,27 @@ public sealed class ImportService
             return PrayerStatus.Unknown;
         }
 
-        if (int.TryParse(text, out var number) && Enum.IsDefined(typeof(PrayerStatus), number))
+        // "Excused" (numeric 4) was retired; older exports still carry it. Treat it as Missed.
+        if (int.TryParse(text, out var number))
         {
-            return (PrayerStatus)number;
+            if (number == 4)
+            {
+                return PrayerStatus.Missed;
+            }
+
+            if (Enum.IsDefined(typeof(PrayerStatus), number))
+            {
+                return (PrayerStatus)number;
+            }
         }
 
-        if (Enum.TryParse<PrayerStatus>(text.Replace(" ", string.Empty), true, out var parsed))
+        var name = text.Replace(" ", string.Empty);
+        if (name.Equals("Excused", StringComparison.OrdinalIgnoreCase))
+        {
+            return PrayerStatus.Missed;
+        }
+
+        if (Enum.TryParse<PrayerStatus>(name, true, out var parsed))
         {
             return parsed;
         }

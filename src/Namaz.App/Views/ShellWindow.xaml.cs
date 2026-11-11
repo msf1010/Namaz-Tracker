@@ -26,6 +26,7 @@ public partial class ShellWindow : Window
 
         ThemeManager.ApplyToWindow(this);
         ThemeManager.ThemeApplied += (_, _) => ThemeManager.ApplyToWindow(this);
+        ScreenTargets.ConstrainMaximizeToWorkArea(this);
 
         _services.StateChanged += (_, _) =>
         {
@@ -40,7 +41,14 @@ public partial class ShellWindow : Window
         {
             Interval = TimeSpan.FromSeconds(1)
         };
-        _clockTimer.Tick += (_, _) => UpdateCountdown();
+        _clockTimer.Tick += (_, _) =>
+        {
+            UpdateCountdown();
+            if (PageHost.Content is DashboardView dashboard)
+            {
+                dashboard.UpdateCountdown();
+            }
+        };
         _clockTimer.Start();
 
         StateChanged += (_, _) => UpdateMaximizeGlyph();

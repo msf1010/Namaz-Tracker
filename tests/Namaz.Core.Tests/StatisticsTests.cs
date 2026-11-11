@@ -52,7 +52,7 @@ public class StatisticsTests
         var today = new DateOnly(2026, 11, 10);
         var builder = new Builder()
             .Day(today.AddDays(-2), PrayerStatus.Prayed, PrayerStatus.Prayed, PrayerStatus.Prayed, PrayerStatus.Prayed, PrayerStatus.Prayed)
-            .Day(today.AddDays(-1), PrayerStatus.Unknown, PrayerStatus.Unknown, PrayerStatus.Missed, PrayerStatus.Prayed, PrayerStatus.Excused)
+            .Day(today.AddDays(-1), PrayerStatus.Unknown, PrayerStatus.Unknown, PrayerStatus.Missed, PrayerStatus.Prayed, PrayerStatus.Qaza)
             .Day(today, PrayerStatus.Prayed, PrayerStatus.Unknown, PrayerStatus.Unknown, PrayerStatus.Unknown, PrayerStatus.Unknown);
 
         var stats = PrayerStatistics.Calculate(builder.Items, new StatisticsFilter(today.AddDays(-2), today), today);
@@ -60,11 +60,41 @@ public class StatisticsTests
         Assert.Equal(15, stats.Overall.Total);
         Assert.Equal(7, stats.Overall.Prayed);
         Assert.Equal(1, stats.Overall.Missed);
-        Assert.Equal(1, stats.Overall.Excused);
+        Assert.Equal(1, stats.Overall.Qaza);
         Assert.Equal(6, stats.Overall.Unknown);
         Assert.Equal(0, stats.Overall.Pending);
         Assert.Equal(77.8, stats.Overall.ConsistencyPercent, 1);
         Assert.Equal(46.7, stats.OverallRate, 1);
+    }
+
+    [Fact]
+    public void Qaza_IsRecordedButNeverCountedAsPrayed()
+    {
+        var today = new DateOnly(2026, 11, 10);
+        var builder = new Builder()
+            .Day(today, PrayerStatus.Prayed, PrayerStatus.Qaza, PrayerStatus.Prayed,
+                PrayerStatus.Prayed, PrayerStatus.Missed);
+
+        var stats = PrayerStatistics.Calculate(builder.Items, new StatisticsFilter(today, today), today);
+
+        Assert.Equal(5, stats.Overall.Total);
+        Assert.Equal(3, stats.Overall.Prayed);
+        Assert.Equal(1, stats.Overall.Qaza);
+        Assert.Equal(1, stats.Overall.Missed);
+        Assert.Equal(5, stats.Overall.Recorded);
+        Assert.Equal(60, stats.Overall.ConsistencyPercent);
+        Assert.Equal(60, stats.OverallRate);
+        Assert.Equal(1, stats.ByPrayer[Prayer.Dhuhr].Qaza);
+        Assert.False(stats.Days[0].IsComplete);
+        Assert.Equal(0, stats.CurrentStreak);
+    }
+
+    [Fact]
+    public void Qaza_IsResolvedAndNeverAwaiting()
+    {
+        Assert.True(PrayerStatus.Qaza.IsResolved());
+        Assert.False(PrayerStatus.Qaza.IsUnresolved());
+        Assert.Equal("Qaza", PrayerStatus.Qaza.ToDisplayName());
     }
 
     [Fact]

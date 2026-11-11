@@ -133,7 +133,7 @@ public sealed class BackupAndTransferTests
         var occurrence = TestDatabase.Occurrence(Day, Prayer.Isha,
             new DateTimeOffset(2026, 6, 1, 20, 26, 0, TimeSpan.FromHours(5)));
         fixture.Occurrences.InsertMissing(new[] { occurrence });
-        fixture.Occurrences.UpdateStatus(occurrence.Id, PrayerStatus.Excused, ConfirmationSource.Manual,
+        fixture.Occurrences.UpdateStatus(occurrence.Id, PrayerStatus.Qaza, ConfirmationSource.Manual,
             null, retroactive: true, "travelling", updateNotes: true);
 
         var jsonPath = Path.Combine(fixture.Directory, "history.json");
@@ -144,7 +144,7 @@ public sealed class BackupAndTransferTests
         Assert.Equal(1, merge.Updated);
 
         var stored = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Isha)!;
-        Assert.Equal(PrayerStatus.Excused, stored.Status);
+        Assert.Equal(PrayerStatus.Qaza, stored.Status);
         Assert.Equal(occurrence.Scheduled, stored.Scheduled);
         Assert.Equal(ConfirmationSource.Import, stored.ConfirmationSource);
     }
@@ -168,6 +168,21 @@ public sealed class BackupAndTransferTests
 
         var stored = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Maghrib)!;
         Assert.Equal(PrayerStatus.Prayed, stored.Status);
+    }
+
+    [Fact]
+    public void Import_TreatsRetiredExcusedStatusAsMissed()
+    {
+        using var fixture = new TestDatabase();
+        var csvPath = Path.Combine(fixture.Directory, "excused.csv");
+        File.WriteAllText(csvPath,
+            "date,prayer,status,scheduled_local\r\n2026-06-01,Dhuhr,Excused,2026-06-01 12:17\r\n");
+
+        var summary = new ImportService(fixture.Occurrences).ImportCsv(csvPath);
+        Assert.Equal(1, summary.Inserted);
+
+        var stored = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Dhuhr)!;
+        Assert.Equal(PrayerStatus.Missed, stored.Status);
     }
 
     [Fact]

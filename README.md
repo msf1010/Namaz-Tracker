@@ -39,7 +39,7 @@ engine keeps working independently of the dashboard.
 These five rules shaped every screen and every line of the engine:
 
 1. **Silence is not a missed prayer.** An unrecorded prayer stays `Unknown`/`Pending` until you
-   answer. Only your explicit choices produce *Prayed*, *Missed* or *Excused*. Nothing in the
+   answer. Only your explicit choices produce *Prayed*, *Missed* or *Qaza*. Nothing in the
    app — not the reminder, not startup recovery, not statistics — reclassifies silence as a
    miss.
 2. **History is immutable.** Every occurrence snapshots the scheduled time, timezone, location
@@ -199,15 +199,20 @@ ReminderEngine (Namaz.Core)  ── persisted state ──►  SQLite reminder_s
 - **Persisted state.** For each occurrence the engine stores `next_due_utc`, `snooze_until_utc`,
   `last_shown_utc`, `reminder_count`, a stopped flag and a stop reason. A crash between ticks
   loses nothing.
-- **Evaluation.** On each tick the engine looks back 10 days for obligatory prayers that are
-  unresolved, due and not snoozed, picks the earliest, marks it as shown and raises
-  `ReminderDue`. Non-obligatory prayers (Tahajjud) are never candidates.
+- **Evaluation.** On each tick the engine finds obligatory prayers that are unresolved, due and
+  not snoozed, keeps only those whose own window is still open, picks the earliest, marks it as
+  shown and raises `ReminderDue`. Non-obligatory prayers (Tahajjud) are never candidates.
+- **On-time window.** A prayer is reminded only from its start until the next obligatory prayer
+  starts (Isha until the next Fajr). When that next time arrives the earlier prayer is no longer
+  offered, its popup is withdrawn, and it is left as *Not recorded* — never automatically
+  marked missed — so it can still be recorded by hand later.
 - **Popup lifecycle.** Only one popup is active. If it stays open longer than 20 minutes the
   engine treats it as abandoned and can re-evaluate. Closing the popup never records a status.
 - **Actions map to state:**
   - *Yes, I prayed* → records `Prayed` with `ConfirmationSource.Reminder`; retroactive if the
     prayer is from a past day.
-  - *Not yet* → keeps the record unresolved (`Pending`) and re-arms it in `interval` minutes.
+  - *Not yet* → keeps the record unresolved (`Pending`) and re-arms it in `interval` minutes
+    while the prayer's window is open. Once the next prayer starts it returns to *Not recorded*.
   - *Remind me later* → snoozes it for the configured snooze length.
   - *Mark manually* → opens the editor; the engine keeps offering the prayer if the editor is
     cancelled.
@@ -231,7 +236,7 @@ cutoff       = max(offlineStart, now − 7 days)
 
 Every obligatory occurrence scheduled inside `[cutoff, now]` that is still unresolved is
 offered on the Welcome-back screen, oldest first. The screen marks each one *Prayed*, *Missed*
-or *Excused* — individually or in bulk — and nothing is assumed. Days outside the window remain
+or *Qaza* — individually or in bulk — and nothing is assumed. Days outside the window remain
 visible in History without popping up on every launch. Tahajjud is excluded by design.
 
 The window is shown before the reminder timer starts, so a due reminder can never cover it.
@@ -250,7 +255,7 @@ A record (`PrayerOccurrence`) stores:
 | `timezone_id` | The timezone used when the day was created |
 | `city`, `region`, `country`, `latitude`, `longitude`, `location_source` | The location snapshot |
 | `calc_method`, `asr_madhab` | The method snapshot |
-| `status` | `Unknown`, `Pending`, `Prayed`, `Missed`, `Excused` |
+| `status` | `Unknown`, `Pending`, `Prayed`, `Missed`, `Qaza` |
 | `confirmed_utc`, `confirmation_source` | When and how you answered |
 | `is_retroactive`, `is_recovered`, `notes` | Provenance and free text |
 
@@ -265,7 +270,7 @@ never displayed as missed.
 
 ## History and statistics
 
-- **Consistency** = prayed ÷ (prayed + missed + excused). Unknown and pending entries are
+- **Consistency** = prayed ÷ (prayed + missed + qaza). Unknown and pending entries are
   excluded from the denominator, so an unanswered day does not drag the percentage down.
 - **Streaks** count consecutive days where all five obligatory prayers are recorded as prayed.
   A day with unknowns does not break a streak by being *missed*; it simply does not extend it.

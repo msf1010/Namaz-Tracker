@@ -51,6 +51,21 @@ public sealed class OccurrenceRepositoryTests
     }
 
     [Fact]
+    public void RetiredExcusedStatus_IsReadBackAsMissed()
+    {
+        using var fixture = new TestDatabase();
+        var occurrence = TestDatabase.Occurrence(Day, Prayer.Asr,
+            new DateTimeOffset(2026, 6, 1, 16, 20, 0, TimeSpan.FromHours(5)));
+        fixture.Occurrences.InsertMissing(new[] { occurrence });
+
+        fixture.Occurrences.UpdateStatus(occurrence.Id, (PrayerStatus)4, ConfirmationSource.Manual,
+            null, retroactive: false);
+
+        var stored = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Asr)!;
+        Assert.Equal(PrayerStatus.Missed, stored.Status);
+    }
+
+    [Fact]
     public void UpdateStatus_ChangesOnlyUserState()
     {
         using var fixture = new TestDatabase();
@@ -107,6 +122,24 @@ public sealed class OccurrenceRepositoryTests
         Assert.Equal(PrayerStatus.Missed, stored.Status);
         Assert.True(stored.IsRetroactive);
         Assert.Null(stored.ConfirmedAt);
+    }
+
+    [Fact]
+    public void QazaStatus_RoundTrips_AndIsNoLongerUnresolved()
+    {
+        using var fixture = new TestDatabase();
+        var occurrence = TestDatabase.Occurrence(Day, Prayer.Maghrib,
+            new DateTimeOffset(2026, 6, 1, 19, 6, 0, TimeSpan.FromHours(5)));
+        fixture.Occurrences.InsertMissing(new[] { occurrence });
+
+        fixture.Occurrences.UpdateStatus(occurrence.Id, PrayerStatus.Qaza, ConfirmationSource.Manual,
+            confirmedAt: null, retroactive: true);
+
+        var stored = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Maghrib)!;
+        Assert.Equal(PrayerStatus.Qaza, stored.Status);
+        Assert.True(stored.Status.IsResolved());
+        Assert.Null(stored.ConfirmedAt);
+        Assert.Empty(fixture.Occurrences.GetUnresolved(Day, Day));
     }
 
     [Fact]

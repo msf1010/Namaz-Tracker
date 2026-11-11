@@ -14,10 +14,14 @@ public sealed class ReminderEngine : IDisposable
     private static readonly TimeSpan MaxPopupLifetime = TimeSpan.FromMinutes(20);
     private static readonly TimeSpan LookBackWindow = TimeSpan.FromDays(10);
 
+    // The longest possible on-time window is Isha → next Fajr, well under this.
+    private static readonly TimeSpan LongestWindow = TimeSpan.FromHours(36);
+
     private readonly IReminderStore _store;
     private readonly IClock _clock;
     private readonly Func<ReminderPolicy> _policyProvider;
     private readonly Func<TimeZoneInfo> _timeZoneProvider;
+    private readonly Func<PrayerOccurrence, DateTimeOffset?> _windowEndProvider;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private long? _activeOccurrenceId;
@@ -29,12 +33,14 @@ public sealed class ReminderEngine : IDisposable
         IReminderStore store,
         IClock clock,
         Func<ReminderPolicy> policyProvider,
-        Func<TimeZoneInfo> timeZoneProvider)
+        Func<TimeZoneInfo> timeZoneProvider,
+        Func<PrayerOccurrence, DateTimeOffset?> windowEndProvider)
     {
         _store = store;
         _clock = clock;
         _policyProvider = policyProvider;
         _timeZoneProvider = timeZoneProvider;
+        _windowEndProvider = windowEndProvider;
     }
 
     public event EventHandler<ReminderDueEventArgs>? ReminderDue;
@@ -60,22 +66,53 @@ public sealed class ReminderEngine : IDisposable
             var policy = _policyProvider();
             var now = _clock.UtcNow;
 
+            var zone = _timeZoneProvider();
+            var occurrences = await _store
+                .GetUnresolvedOccurrencesAsync(now - LookBackWindow, now, cancellationToken)
+                .ConfigureAwait(false);
+
+            // A prayer is only reminded while its own window is open. When the next prayer
+            // starts, the earlier one is no longer offered and is left as Not recorded —
+            // never auto-missed — so it can still be recorded manually later.
+            var windowEnds = new Dictionary<long, DateTimeOffset?>();
+
+            bool WindowClosed(PrayerOccurrence occurrence)
+            {
+                if (occurrence.Scheduled < now - LongestWindow)
+                {
+                    return true;
+                }
+
+                if (!windowEnds.TryGetValue(occurrence.Id, out var end))
+                {
+                    end = _windowEndProvider(occurrence);
+                    windowEnds[occurrence.Id] = end;
+                }
+
+                return end is { } windowEnd && now >= windowEnd;
+            }
+
+            foreach (var occurrence in occurrences)
+            {
+                if (occurrence.Status == PrayerStatus.Pending && WindowClosed(occurrence))
+                {
+                    await _store.MarkNotRecordedAsync(occurrence.Id, now, cancellationToken).ConfigureAwait(false);
+                    occurrence.Status = PrayerStatus.Unknown;
+                }
+            }
+
             if (_paused || !policy.Enabled)
             {
                 withdraw = TakeActive();
             }
             else
             {
-                var zone = _timeZoneProvider();
-                var occurrences = await _store
-                    .GetUnresolvedOccurrencesAsync(now - LookBackWindow, now, cancellationToken)
-                    .ConfigureAwait(false);
-
                 var activeIsValid = false;
                 if (_activeOccurrenceId is { } activeId)
                 {
                     var active = occurrences.FirstOrDefault(o => o.Id == activeId);
-                    if (active is not null && policy.IsEnabledFor(active.Prayer) && now - _activeSince <= MaxPopupLifetime)
+                    if (active is not null && policy.IsEnabledFor(active.Prayer) &&
+                        now - _activeSince <= MaxPopupLifetime && !WindowClosed(active))
                     {
                         activeIsValid = true;
                     }
@@ -96,6 +133,11 @@ public sealed class ReminderEngine : IDisposable
                         foreach (var occurrence in occurrences)
                         {
                             if (!policy.IsEnabledFor(occurrence.Prayer) || occurrence.Scheduled > now)
+                            {
+                                continue;
+                            }
+
+                            if (WindowClosed(occurrence))
                             {
                                 continue;
                             }

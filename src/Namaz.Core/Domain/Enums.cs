@@ -10,13 +10,17 @@ public enum PrayerStatus
     Pending = 1,
     Prayed = 2,
     Missed = 3,
-    Excused = 4
+
+    // 4 was the retired "Excused" status. It is deliberately not reused: rows written
+    // by older builds still carry that value and are read back as Missed.
+    /// <summary>Missed on time and still owed: the user intends to make it up later.</summary>
+    Qaza = 5
 }
 
 public static class PrayerStatusExtensions
 {
     public static bool IsResolved(this PrayerStatus status) =>
-        status is PrayerStatus.Prayed or PrayerStatus.Missed or PrayerStatus.Excused;
+        status is PrayerStatus.Prayed or PrayerStatus.Missed or PrayerStatus.Qaza;
 
     public static bool IsUnresolved(this PrayerStatus status) =>
         status is PrayerStatus.Unknown or PrayerStatus.Pending;
@@ -27,7 +31,7 @@ public static class PrayerStatusExtensions
         PrayerStatus.Pending => "Awaiting confirmation",
         PrayerStatus.Prayed => "Prayed",
         PrayerStatus.Missed => "Missed",
-        PrayerStatus.Excused => "Excused",
+        PrayerStatus.Qaza => "Qaza",
         _ => status.ToString()
     };
 }

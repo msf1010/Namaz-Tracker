@@ -132,11 +132,12 @@ public partial class StatisticsView : UserControl, IPageView
             Value = counts.ConsistencyPercent,
             Foreground = counts.Recorded == 0 ? Res("LineStrong") : Res("Success")
         });
+        var qazaText = counts.Qaza > 0 ? $" · {counts.Qaza} qaza" : string.Empty;
         middle.Children.Add(new TextBlock
         {
             Text = counts.Recorded == 0
                 ? "Nothing recorded yet"
-                : $"{counts.Prayed} prayed · {counts.Missed} missed · {counts.Excused} excused · {counts.Pending + counts.Unknown} unknown",
+                : $"{counts.Prayed} prayed · {counts.Missed} missed{qazaText} · {counts.Pending + counts.Unknown} unknown",
             Style = (Style)FindResource("Caption"),
             Margin = new Thickness(0, 4, 0, 0),
             TextTrimming = TextTrimming.CharacterEllipsis
@@ -172,7 +173,7 @@ public partial class StatisticsView : UserControl, IPageView
 
         AddRecordedRow("Prayed", overall.Prayed, "Success");
         AddRecordedRow("Missed", overall.Missed, "Danger");
-        AddRecordedRow("Excused", overall.Excused, "Info");
+        AddRecordedRow("Qaza (to make up)", overall.Qaza, "Qaza");
         AddRecordedRow("Not recorded", overall.Unknown, "Unknown");
         AddRecordedRow("Awaiting confirmation", overall.Pending, "Warning");
 
@@ -310,7 +311,7 @@ public partial class StatisticsView : UserControl, IPageView
 
         var prayed = records.Count(r => r.Status == PrayerStatus.Prayed);
         var missed = records.Count(r => r.Status == PrayerStatus.Missed);
-        var excused = records.Count(r => r.Status == PrayerStatus.Excused);
+        var qaza = records.Count(r => r.Status == PrayerStatus.Qaza);
         var awaiting = records.Count(r => r.Status.IsUnresolved());
 
         if (prayed == 5)
@@ -329,13 +330,19 @@ public partial class StatisticsView : UserControl, IPageView
             cell.Background = Res("DangerSoft");
             cell.BorderBrush = Res("Danger");
         }
+        else if (qaza > 0)
+        {
+            cell.Background = Res("QazaSoft");
+            cell.BorderBrush = Res("Qaza");
+        }
         else
         {
             cell.Background = Res("SurfaceMuted");
             cell.BorderBrush = Res("Line");
         }
 
-        cell.ToolTip = $"{date:ddd, d MMM yyyy} · {prayed} prayed · {missed} missed · {excused} excused · {awaiting} unknown";
+        var qazaText = qaza > 0 ? $" · {qaza} qaza" : string.Empty;
+        cell.ToolTip = $"{date:ddd, d MMM yyyy} · {prayed} prayed · {missed} missed{qazaText} · {awaiting} unknown";
         return cell;
     }
 
