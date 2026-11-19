@@ -31,6 +31,13 @@ public sealed class AppSettings
     public string? AppWindowScreen { get; set; }
     public string? ReminderScreen { get; set; }
 
+    // Width of the left navigation sidebar in device-independent pixels (drag its edge to resize).
+    public double SidebarWidth { get; set; } = DefaultSidebarWidth;
+
+    public const double DefaultSidebarWidth = 252;
+    public const double MinSidebarWidth = 200;
+    public const double MaxSidebarWidth = 520;
+
     // Location
     public LocationMode LocationMode { get; set; } = LocationMode.Automatic;
     public long? ActiveLocationId { get; set; }
@@ -178,6 +185,9 @@ public sealed class AppSettings
             CalculationMethodId = CalculationMethodCatalog.DefaultId;
         }
 
+        SidebarWidth = double.IsFinite(SidebarWidth)
+            ? Math.Clamp(SidebarWidth, MinSidebarWidth, MaxSidebarWidth)
+            : DefaultSidebarWidth;
         AppWindowScreen = NormalizeScreen(AppWindowScreen);
         ReminderScreen = NormalizeScreen(ReminderScreen);
 

@@ -197,19 +197,19 @@ public partial class SettingsView : UserControl, IPageView
 
         if (resetSelection)
         {
-            WindowScreenBox.SelectedValue = ScreenTargets.Resolve(_services.Settings.AppWindowScreen).DeviceName;
-            ReminderScreenBox.SelectedValue = ScreenTargets.Resolve(_services.Settings.ReminderScreen).DeviceName;
+            WindowScreenBox.SelectedValue = ScreenTargets.KeyOf(ScreenTargets.Resolve(_services.Settings.AppWindowScreen));
+            ReminderScreenBox.SelectedValue = ScreenTargets.KeyOf(ScreenTargets.Resolve(_services.Settings.ReminderScreen));
             return;
         }
 
         if (WindowScreenBox.SelectedIndex < 0)
         {
-            WindowScreenBox.SelectedValue = ScreenTargets.PrimaryDeviceName;
+            WindowScreenBox.SelectedValue = ScreenTargets.PrimaryKey;
         }
 
         if (ReminderScreenBox.SelectedIndex < 0)
         {
-            ReminderScreenBox.SelectedValue = ScreenTargets.PrimaryDeviceName;
+            ReminderScreenBox.SelectedValue = ScreenTargets.PrimaryKey;
         }
     }
 

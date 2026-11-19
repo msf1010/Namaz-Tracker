@@ -163,7 +163,7 @@
                                                Style="{StaticResource SettingDesc}"/>
                                 </StackPanel>
                                 <ComboBox x:Name="WindowScreenBox" Grid.Column="1" VerticalAlignment="Center"
-                                          DisplayMemberPath="Label" SelectedValuePath="DeviceName"
+                                          DisplayMemberPath="Label" SelectedValuePath="Key"
                                           AutomationProperties.Name="Open Namaz on"
                                           SelectionChanged="Control_Changed"/>
                             </Grid>
@@ -179,7 +179,7 @@
                                                Style="{StaticResource SettingDesc}"/>
                                 </StackPanel>
                                 <ComboBox x:Name="ReminderScreenBox" Grid.Column="1" VerticalAlignment="Center"
-                                          DisplayMemberPath="Label" SelectedValuePath="DeviceName"
+                                          DisplayMemberPath="Label" SelectedValuePath="Key"
                                           AutomationProperties.Name="Show reminders on"
                                           SelectionChanged="Control_Changed"/>
                             </Grid>

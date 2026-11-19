@@ -7,6 +7,7 @@ using Namaz.App.Infrastructure;
 using Namaz.App.Services;
 using Namaz.App.Views.Pages;
 using Namaz.Core.Domain;
+using Namaz.Core.Settings;
 
 namespace Namaz.App.Views;
 
@@ -23,6 +24,9 @@ public partial class ShellWindow : Window
     {
         _services = services;
         InitializeComponent();
+
+        SidebarColumn.Width = new GridLength(Math.Clamp(
+            _services.Settings.SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth));
 
         ThemeManager.ApplyToWindow(this);
         ThemeManager.ThemeApplied += (_, _) => ThemeManager.ApplyToWindow(this);
@@ -318,6 +322,19 @@ public partial class ShellWindow : Window
         _services.SaveSettings(updated, applySchedule: false);
         await _services.Reminders.SetPausedAsync(updated.RemindersPaused);
         UpdateSidebar();
+    }
+
+    private void SidebarSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        var width = Math.Round(SidebarColumn.ActualWidth);
+        if (Math.Abs(width - _services.Settings.SidebarWidth) < 1)
+        {
+            return;
+        }
+
+        var updated = _services.Settings.Clone();
+        updated.SidebarWidth = width;
+        _services.SaveSettings(updated, applySchedule: false);
     }
 
     private void TodayHistory_Click(object sender, RoutedEventArgs e) => OpenTodayHistory();

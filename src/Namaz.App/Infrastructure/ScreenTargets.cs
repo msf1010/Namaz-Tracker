@@ -6,7 +6,8 @@ using Forms = System.Windows.Forms;
 
 namespace Namaz.App.Infrastructure;
 
-public sealed record ScreenOption(string DeviceName, string Label)
+/// <param name="Key">The stable monitor key saved in settings (see <see cref="ScreenTargets.KeyOf"/>).</param>
+public sealed record ScreenOption(string Key, string Label)
 {
     public override string ToString() => Label;
 }
@@ -23,10 +24,11 @@ public static class ScreenTargets
     private const int SwpNoActivate = 0x0010;
     private const int WmGetMinMaxInfo = 0x0024;
     private const int MonitorDefaultToNearest = 0x0002;
+    private const uint EddGetDeviceInterfaceName = 0x00000001;
 
     public static bool MultipleDisplays => Forms.Screen.AllScreens.Length > 1;
 
-    public static string PrimaryDeviceName => Primary.DeviceName;
+    public static string PrimaryKey => KeyOf(Primary);
 
     public static IReadOnlyList<ScreenOption> Options()
     {
@@ -35,26 +37,101 @@ public static class ScreenTargets
         var options = new List<ScreenOption>(screens.Length);
         foreach (var screen in screens)
         {
-            options.Add(new ScreenOption(screen.DeviceName, Describe(screen, primary)));
+            options.Add(new ScreenOption(KeyOf(screen), Describe(screen, primary)));
         }
 
         return options;
     }
 
-    public static Forms.Screen Resolve(string? deviceName)
+    /// <summary>
+    /// Builds the value saved in settings for a monitor. Windows renumbers "\\.\DISPLAYn" after a
+    /// graphics driver update or a re-plug, so the key also records the monitor's hardware id and
+    /// its place on the desktop, which <see cref="Resolve"/> uses to find the same monitor again.
+    /// Format: <c>mon:{hardware id}|{device name}|{x},{y},{width},{height}</c>.
+    /// </summary>
+    public static string KeyOf(Forms.Screen screen)
     {
-        if (!string.IsNullOrWhiteSpace(deviceName))
+        var b = screen.Bounds;
+        return $"mon:{HardwareId(screen)}|{screen.DeviceName}|{b.X},{b.Y},{b.Width},{b.Height}";
+    }
+
+    /// <summary>Finds the monitor a saved key refers to, even if Windows has renamed it.
+    /// Falls back to the primary monitor only when nothing matches.</summary>
+    public static Forms.Screen Resolve(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
         {
-            foreach (var screen in Forms.Screen.AllScreens)
+            return Primary;
+        }
+
+        var screens = Forms.Screen.AllScreens;
+        string hardwareId = string.Empty, deviceName = key.Trim(), bounds = string.Empty;
+
+        if (key.StartsWith("mon:", StringComparison.Ordinal))
+        {
+            var parts = key.Split('|');
+            hardwareId = parts[0][4..];
+            deviceName = parts.Length > 1 ? parts[1] : string.Empty;
+            bounds = parts.Length > 2 ? parts[2] : string.Empty;
+        }
+
+        bool SameName(Forms.Screen s) => deviceName.Length > 0
+            && string.Equals(s.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase);
+        bool SameBounds(Forms.Screen s) => bounds.Length > 0
+            && string.Equals($"{s.Bounds.X},{s.Bounds.Y},{s.Bounds.Width},{s.Bounds.Height}", bounds);
+
+        if (hardwareId.Length > 0)
+        {
+            // Same physical monitor on the same port: exact match.
+            var exact = screens.FirstOrDefault(s => string.Equals(HardwareId(s), hardwareId,
+                StringComparison.OrdinalIgnoreCase));
+            if (exact is not null)
             {
-                if (string.Equals(screen.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return screen;
-                }
+                return exact;
+            }
+
+            // Port id changed but the monitor model is the same; prefer name/position when
+            // several identical monitors are connected.
+            var model = hardwareId.Split('#')[0];
+            var sameModel = screens.Where(s => string.Equals(HardwareId(s).Split('#')[0], model,
+                StringComparison.OrdinalIgnoreCase)).ToList();
+            if (sameModel.Count > 0)
+            {
+                return sameModel.FirstOrDefault(SameName)
+                    ?? sameModel.FirstOrDefault(SameBounds)
+                    ?? sameModel[0];
             }
         }
 
-        return Primary;
+        return screens.FirstOrDefault(SameName)
+            ?? screens.FirstOrDefault(SameBounds)
+            ?? Primary;
+    }
+
+    /// <summary>The monitor's hardware model and port id, e.g. "DELA0B1#5&amp;2a1b&amp;0&amp;UID4352",
+    /// read from its device interface path. Empty when Windows does not report one.</summary>
+    private static string HardwareId(Forms.Screen screen)
+    {
+        try
+        {
+            var device = new DisplayDevice { Size = Marshal.SizeOf<DisplayDevice>() };
+            if (EnumDisplayDevices(screen.DeviceName, 0, ref device, EddGetDeviceInterfaceName)
+                && !string.IsNullOrEmpty(device.DeviceId))
+            {
+                // \\?\DISPLAY#DELA0B1#5&2a1b&0&UID4352#{guid}
+                var segments = device.DeviceId.Split('#');
+                if (segments.Length >= 3)
+                {
+                    return segments[1] + "#" + segments[2];
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Could not read monitor id: {ex.Message}");
+        }
+
+        return string.Empty;
     }
 
     /// <summary>Moves a window onto the monitor's working area, keeping its current size.
@@ -178,7 +255,7 @@ public static class ScreenTargets
         var name = screen.DeviceName.Replace(@"\\.\", string.Empty);
         var bounds = screen.Bounds;
         var label = $"{name} · {bounds.Width} × {bounds.Height}";
-        if (string.Equals(screen.DeviceName, primary.DeviceName, StringComparison.OrdinalIgnoreCase))
+        if (screen.Primary)
         {
             return label + " · Primary";
         }
@@ -253,6 +330,29 @@ public static class ScreenTargets
         public NativeRect Work;
         public int Flags;
     }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct DisplayDevice
+    {
+        public int Size;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string DeviceName;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceString;
+
+        public int StateFlags;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceId;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceKey;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern bool EnumDisplayDevices(string? device, uint index, ref DisplayDevice info, uint flags);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
