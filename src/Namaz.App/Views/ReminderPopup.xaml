@@ -71,10 +71,20 @@
                     <ColumnDefinition Width="8"/>
                     <ColumnDefinition Width="1.5*"/>
                 </Grid.ColumnDefinitions>
-                <Button Content="Not yet" Height="42" Click="NotYet_Click"/>
-                <Button x:Name="SnoozeButton" Grid.Column="2" Content="Remind me later"
-                        Style="{StaticResource GhostButton}" Padding="10,8" Height="42" Click="Snooze_Click"/>
+                <!-- Both buttons are press-and-hold: the overlay Border is filled by HoldToActivate. -->
+                <Grid>
+                    <Button x:Name="NotYetButton" Content="Not yet" Height="42"/>
+                    <Border x:Name="NotYetFill" CornerRadius="8" IsHitTestVisible="False"/>
+                </Grid>
+                <Grid Grid.Column="2">
+                    <Button x:Name="SnoozeButton" Content="Remind me later"
+                            Style="{StaticResource GhostButton}" Padding="10,8" Height="42"/>
+                    <Border x:Name="SnoozeFill" CornerRadius="8" IsHitTestVisible="False"/>
+                </Grid>
             </Grid>
+            <TextBlock x:Name="HoldHintText" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center"
+                       TextAlignment="Center" Margin="0,6,0,0" Visibility="Collapsed"/>
 
             <Button Content="Mark manually" Style="{StaticResource LinkButton}"
                     HorizontalAlignment="Center" Margin="0,10,0,0" Click="Manual_Click"/>

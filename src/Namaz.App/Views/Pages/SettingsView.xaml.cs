@@ -12,6 +12,7 @@ using Namaz.Core.Calculation;
 using Namaz.Core.Domain;
 using Namaz.Core.Scheduling;
 using Namaz.Core.Settings;
+using Namaz.Core.Time;
 using Namaz.Data;
 
 namespace Namaz.App.Views.Pages;
@@ -42,6 +43,7 @@ public partial class SettingsView : UserControl, IPageView
     private bool _loading;
     private bool _ready;
     private DispatcherTimer? _statusTimer;
+    private ReminderPopup? _testPopup;
 
     public SettingsView(AppServices services, ShellWindow shell)
     {
@@ -136,6 +138,8 @@ public partial class SettingsView : UserControl, IPageView
         PauseToggle.IsChecked = settings.RemindersPaused;
         IntervalBox.Text = settings.ReminderIntervalMinutes.ToString(CultureInfo.InvariantCulture);
         SnoozeBox.Text = settings.SnoozeMinutes.ToString(CultureInfo.InvariantCulture);
+        NotYetHoldBox.Text = settings.NotYetHoldSeconds.ToString(CultureInfo.InvariantCulture);
+        SnoozeHoldBox.Text = settings.SnoozeHoldSeconds.ToString(CultureInfo.InvariantCulture);
 
         RemindFajr.IsChecked = settings.IsReminderEnabled(Prayer.Fajr);
         RemindDhuhr.IsChecked = settings.IsReminderEnabled(Prayer.Dhuhr);
@@ -254,6 +258,18 @@ public partial class SettingsView : UserControl, IPageView
             return false;
         }
 
+        if (!TryInt(NotYetHoldBox, 0, 60, out _, out _))
+        {
+            error = "Not yet hold time must be a whole number between 0 and 60 seconds.";
+            return false;
+        }
+
+        if (!TryInt(SnoozeHoldBox, 0, 60, out _, out _))
+        {
+            error = "Remind me later hold time must be a whole number between 0 and 60 seconds.";
+            return false;
+        }
+
         if (!TryInt(DurationBox, 0, 3600, out _, out _))
         {
             error = "Auto-close must be between 0 and 3600 seconds.";
@@ -362,6 +378,8 @@ public partial class SettingsView : UserControl, IPageView
         settings.RemindersPaused = PauseToggle.IsChecked == true;
         settings.ReminderIntervalMinutes = ReadInt(IntervalBox, settings.ReminderIntervalMinutes);
         settings.SnoozeMinutes = ReadInt(SnoozeBox, settings.SnoozeMinutes);
+        settings.NotYetHoldSeconds = ReadInt(NotYetHoldBox, settings.NotYetHoldSeconds);
+        settings.SnoozeHoldSeconds = ReadInt(SnoozeHoldBox, settings.SnoozeHoldSeconds);
 
         settings.SetReminderEnabled(Prayer.Fajr, RemindFajr.IsChecked == true);
         settings.SetReminderEnabled(Prayer.Dhuhr, RemindDhuhr.IsChecked == true);
@@ -773,6 +791,72 @@ public partial class SettingsView : UserControl, IPageView
         SoundPathText.Text = string.IsNullOrWhiteSpace(_customSoundPath)
             ? "Using the built-in chime."
             : "Custom sound: " + _customSoundPath;
+    }
+
+    private void TestReminder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_testPopup is not null)
+        {
+            _testPopup.Activate();
+            return;
+        }
+
+        // Use the values on screen (saved or not) so hold times can be tried before saving.
+        var preview = _services.Settings.Clone();
+        ApplyForm(preview);
+        preview.Normalize();
+
+        var now = _services.Now;
+        var location = _services.Location ?? new GeoLocation
+        {
+            City = "Test",
+            Latitude = 0,
+            Longitude = 0,
+            TimeZoneId = TimeZoneInfo.Local.Id
+        };
+        var zone = TimeZoneResolver.Resolve(location.TimeZoneId);
+        var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+
+        // A throwaway occurrence: it is never saved and no handler is attached to the popup's
+        // ActionChosen event, so choosing a button here changes nothing in the app's data.
+        var occurrence = new PrayerOccurrence
+        {
+            Id = -1,
+            LocalDate = localToday,
+            Prayer = Prayer.Dhuhr,
+            Scheduled = now.AddMinutes(-2),
+            Location = location,
+            Status = PrayerStatus.Unknown
+        };
+
+        var popup = new ReminderPopup(occurrence, preview, 1, now);
+        _testPopup = popup;
+        TestReminderResult.Text = "Test popup is open…";
+        popup.Closed += (_, _) =>
+        {
+            _testPopup = null;
+            TestReminderResult.Text = "Test result: " + popup.Result switch
+            {
+                ReminderAction.Prayed => "I prayed",
+                ReminderAction.NotYet => "Not yet (hold completed)",
+                ReminderAction.Snooze => "Remind me later (hold completed)",
+                ReminderAction.MarkManually => "Mark manually",
+                ReminderAction.Dismiss => "Dismissed / timed out",
+                _ => "closed"
+            };
+        };
+
+        popup.Show();
+        popup.PlaceOnScreen();
+
+        try
+        {
+            SoundService.PlayReminder(preview);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Test reminder sound failed: {ex.Message}");
+        }
     }
 
     private void TestSound_Click(object sender, RoutedEventArgs e)

@@ -428,6 +428,47 @@
                             </StackPanel>
                         </Grid>
 
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Hold time: Not yet" Style="{StaticResource SettingName}"/>
+                                <TextBlock Text="How long the Not yet button must be held down in the reminder popup. 0 makes it a normal click."
+                                           Style="{StaticResource SettingDesc}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox x:Name="NotYetHoldBox" Width="72" TextAlignment="Center" TextChanged="Control_Changed"/>
+                                <TextBlock Text="sec" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Hold time: Remind me later" Style="{StaticResource SettingName}"/>
+                                <TextBlock Text="How long the Remind me later button must be held down in the reminder popup. 0 makes it a normal click."
+                                           Style="{StaticResource SettingDesc}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox x:Name="SnoozeHoldBox" Width="72" TextAlignment="Center" TextChanged="Control_Changed"/>
+                                <TextBlock Text="sec" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button x:Name="TestReminderButton" Content="Test reminder" Style="{StaticResource GhostButton}"
+                                    Click="TestReminder_Click"/>
+                            <TextBlock x:Name="TestReminderResult" Style="{StaticResource Caption}"
+                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Text="Opens the real reminder popup using the values currently shown here (even unsaved ones). Nothing is recorded."
+                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+
                         <TextBlock Text="REMIND FOR" Style="{StaticResource Caption}" Margin="0,2,0,8"/>
                         <WrapPanel Margin="0,0,0,14">
                             <CheckBox x:Name="RemindFajr" Content="Fajr" Margin="0,0,22,8" Checked="Control_Changed" Unchecked="Control_Changed"/>

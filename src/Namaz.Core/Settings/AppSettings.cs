@@ -64,6 +64,10 @@ public sealed class AppSettings
     public string? CustomSoundPath { get; set; }
     public int SoundVolume { get; set; } = 70;
     public int SnoozeMinutes { get; set; } = 10;
+    /// <summary>Seconds the "Not yet" button must be held down. 0 means a normal click.</summary>
+    public int NotYetHoldSeconds { get; set; } = 5;
+    /// <summary>Seconds the "Remind me later" button must be held down. 0 means a normal click.</summary>
+    public int SnoozeHoldSeconds { get; set; } = 10;
     public bool QuietHoursEnabled { get; set; }
     public int QuietStartMinutes { get; set; } = 22 * 60 + 30;
     public int QuietEndMinutes { get; set; } = 5 * 60;
@@ -149,6 +153,8 @@ public sealed class AppSettings
     {
         ReminderIntervalMinutes = Math.Clamp(ReminderIntervalMinutes, 1, 720);
         SnoozeMinutes = Math.Clamp(SnoozeMinutes, 1, 720);
+        NotYetHoldSeconds = Math.Clamp(NotYetHoldSeconds, 0, 60);
+        SnoozeHoldSeconds = Math.Clamp(SnoozeHoldSeconds, 0, 60);
         PopupDurationSeconds = Math.Clamp(PopupDurationSeconds, 0, 3600);
         SoundVolume = Math.Clamp(SoundVolume, 0, 100);
         QuietStartMinutes = Math.Clamp(QuietStartMinutes, 0, 1439);

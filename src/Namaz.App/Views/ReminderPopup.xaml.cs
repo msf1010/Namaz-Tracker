@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Namaz.App.Infrastructure;
@@ -26,6 +27,10 @@ public partial class ReminderPopup : Window
     private DispatcherTimer? _autoCloseTimer;
     private int _secondsLeft;
     private bool _completing;
+    private DispatcherTimer? _lateTimer;
+    private TimeSpan _clockOffset;
+    private HoldToActivate? _notYetHold;
+    private HoldToActivate? _snoozeHold;
 
     public ReminderPopup(PrayerOccurrence occurrence, AppSettings settings, int attemptNumber, DateTimeOffset now)
     {
@@ -35,7 +40,7 @@ public partial class ReminderPopup : Window
         ThemeManager.ApplyToWindow(this);
 
         Topmost = settings.AlwaysOnTop;
-        CloseButton.Visibility = settings.AllowDismiss ? Visibility.Visible : Visibility.Collapsed;
+        CloseButton.Visibility = Visibility.Collapsed;
 
         PrayerName.Text = occurrence.Prayer.ToDisplayName();
         PrayerArabic.Text = occurrence.Prayer.ToArabicName();
@@ -43,9 +48,12 @@ public partial class ReminderPopup : Window
         TimeText.Text = timeLabel;
         QuestionText.Text = $"Did you pray {occurrence.Prayer.ToDisplayName()}?";
 
-        var lateText = LateDescription(now - occurrence.Scheduled);
-        LateText.Text = lateText;
-        LateText.Visibility = lateText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _clockOffset = now - DateTimeOffset.UtcNow;
+        UpdateLateText();
+        _lateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _lateTimer.Tick += (_, _) => UpdateLateText();
+        _lateTimer.Start();
+        Closed += (_, _) => _lateTimer.Stop();
 
         var zone = TimeZoneResolver.Resolve(occurrence.Location.TimeZoneId);
         var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
@@ -59,6 +67,13 @@ public partial class ReminderPopup : Window
 
         SnoozeButton.Content = $"Remind me later ({settings.SnoozeMinutes} min)";
 
+        // "Not yet" and "Remind me later" are press-and-hold so they cannot be hit by accident.
+        var notYetHold = TimeSpan.FromSeconds(settings.NotYetHoldSeconds);
+        var snoozeHold = TimeSpan.FromSeconds(settings.SnoozeHoldSeconds);
+        _notYetHold = new HoldToActivate(NotYetButton, NotYetFill, notYetHold, () => Choose(ReminderAction.NotYet));
+        _snoozeHold = new HoldToActivate(SnoozeButton, SnoozeFill, snoozeHold, () => Choose(ReminderAction.Snooze));
+        ConfigureHoldHints(settings);
+
         if (settings.AllowDismiss && settings.PopupDurationSeconds > 0)
         {
             _secondsLeft = settings.PopupDurationSeconds;
@@ -69,7 +84,11 @@ public partial class ReminderPopup : Window
             _autoCloseTimer.Start();
         }
 
-        Loaded += (_, _) => PlaceOnScreen();
+        Loaded += (_, _) =>
+        {
+            PlaceOnScreen();
+            DimOverlay.ShowBehind(this, ScreenTargets.Resolve(_settings.ReminderScreen), settings.AlwaysOnTop);
+        };
         WindowMotion.Attach(this, CardScale, 0.94);
     }
 
@@ -78,6 +97,14 @@ public partial class ReminderPopup : Window
     public long OccurrenceId => _occurrence.Id;
 
     public event EventHandler<ReminderAction>? ActionChosen;
+
+    private void UpdateLateText()
+    {
+        var current = DateTimeOffset.UtcNow + _clockOffset;
+        var text = LateDescription(current - _occurrence.Scheduled);
+        LateText.Text = text;
+        LateText.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private static string LateDescription(TimeSpan late)
     {
@@ -139,11 +166,37 @@ public partial class ReminderPopup : Window
         WindowMotion.Exit(this, CardScale, Close);
     }
 
+    private void ConfigureHoldHints(AppSettings settings)
+    {
+        var parts = new List<string>();
+        if (settings.NotYetHoldSeconds > 0)
+        {
+            parts.Add($"Hold \"Not yet\" for {settings.NotYetHoldSeconds} s");
+            NotYetButton.ToolTip = $"Press and hold for {settings.NotYetHoldSeconds} seconds";
+            AutomationProperties.SetHelpText(NotYetButton,
+                $"Press and hold for {settings.NotYetHoldSeconds} seconds to confirm.");
+        }
+
+        if (settings.SnoozeHoldSeconds > 0)
+        {
+            parts.Add($"hold \"Remind me later\" for {settings.SnoozeHoldSeconds} s");
+            SnoozeButton.ToolTip = $"Press and hold for {settings.SnoozeHoldSeconds} seconds";
+            AutomationProperties.SetHelpText(SnoozeButton,
+                $"Press and hold for {settings.SnoozeHoldSeconds} seconds to confirm.");
+        }
+
+        if (parts.Count == 0)
+        {
+            HoldHintText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var text = string.Join(" · ", parts);
+        HoldHintText.Text = char.ToUpperInvariant(text[0]) + text[1..];
+        HoldHintText.Visibility = Visibility.Visible;
+    }
+
     private void Prayed_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.Prayed);
-
-    private void NotYet_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.NotYet);
-
-    private void Snooze_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.Snooze);
 
     private void Manual_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.MarkManually);
 
