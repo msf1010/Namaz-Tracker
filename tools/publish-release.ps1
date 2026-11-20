@@ -23,8 +23,12 @@ try {
     $version = ($props.Project.PropertyGroup.Version | Select-Object -First 1).Trim()
     $tag = "v$version"
 
+    # "release not found" is the expected answer here, so don't let gh's stderr stop the script.
+    $ErrorActionPreference = 'Continue'
     & $gh release view $tag --repo $releasesRepo *> $null
-    if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists. Raise <Version> in Directory.Build.props first." }
+    $exists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = 'Stop'
+    if ($exists) { throw "Release $tag already exists. Raise <Version> in Directory.Build.props first." }
 
     if (Test-Path releases) { Remove-Item releases -Recurse -Force }
     & (Join-Path $PSScriptRoot 'make-installer.ps1') -Version $version
