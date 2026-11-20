@@ -155,7 +155,7 @@
                     <StackPanel Grid.Row="2">
                         <Border Style="{StaticResource SunkenCard}" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="NEXT PRAYER" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="NextPrayerCaption" Text="NEXT PRAYER" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
                                 <TextBlock x:Name="NextPrayerName" Text="—" FontSize="17" FontWeight="SemiBold"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                     <TextBlock x:Name="NextPrayerTime" Text="" FontSize="20" FontWeight="SemiBold"

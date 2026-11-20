@@ -34,6 +34,22 @@ public sealed class AppStateRepository
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Whether the Dhuhr slot on this Friday was prayed as Jumuah rather than Dhuhr.
+    /// Kept beside the prayer record so history keeps the choice.</summary>
+    /// <returns>True/false when the user chose; null when nothing was chosen (the Friday
+    /// slot then defaults to Jumuah).</returns>
+    public bool? GetJumuahChoice(DateOnly date) => GetString(JumuahKey(date)) switch
+    {
+        "1" => true,
+        "0" => false,
+        _ => null
+    };
+
+    public void SetJumuahChoice(DateOnly date, bool? jumuah)
+        => SetString(JumuahKey(date), jumuah is null ? string.Empty : jumuah.Value ? "1" : "0");
+
+    private static string JumuahKey(DateOnly date) => "jumuah:" + date.ToString("yyyy-MM-dd");
+
     public DateTimeOffset? GetInstant(string key)
     {
         var text = GetString(key);

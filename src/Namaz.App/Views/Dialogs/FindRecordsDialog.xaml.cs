@@ -189,7 +189,7 @@ public partial class FindRecordsDialog : Window
         {
             Occurrence = occurrence;
             DateText = occurrence.LocalDate.ToString("ddd, d MMM yyyy");
-            PrayerText = occurrence.Prayer.ToDisplayName();
+            PrayerText = AppServices.IsFridayDhuhr(occurrence) ? "Dhuhr / Jumuah" : occurrence.Prayer.ToDisplayName();
             TimeText = PrayerScheduleService.FormatTime(occurrence.Scheduled, clockFormat);
             LocationText = occurrence.Location.DisplayName;
             StatusText = occurrence.Status.ToDisplayName();

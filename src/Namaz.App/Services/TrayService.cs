@@ -111,7 +111,7 @@ public sealed class TrayService : IDisposable
             ? $"Namaz — reminders paused · {location}"
             : next is null
                 ? $"Namaz — {location}"
-                : $"Namaz — next {next.Prayer.ToDisplayName()} {Services.PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)} · {location}";
+                : $"Namaz — next {_services.PrayerLabel(next.Prayer, next.Date)} {Services.PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)} · {location}";
     }
 
     private void BuildMenu()
@@ -131,7 +131,7 @@ public sealed class TrayService : IDisposable
                 ? PrayerScheduleService.FormatTime(record.Scheduled, _services.Settings.ClockFormat)
                 : "—";
             var status = record?.Status.ToDisplayName() ?? "Not recorded";
-            var name = prayer == Prayer.Tahajjud ? "Tahajjud (optional)" : prayer.ToDisplayName();
+            var name = prayer == Prayer.Tahajjud ? "Tahajjud (optional)" : _services.PrayerLabel(prayer, _services.Schedule.TodayDate);
             var item = new Forms.ToolStripMenuItem($"{name}   {time}   ·   {status}");
             item.Click += (_, _) => _openDashboard();
             today.DropDownItems.Add(item);
@@ -142,7 +142,7 @@ public sealed class TrayService : IDisposable
         var next = _services.Schedule.NextPrayer;
         var nextItem = new Forms.ToolStripMenuItem(next is null
             ? "Next prayer: set your location"
-            : $"Next: {next.Prayer.ToDisplayName()} at {PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)}")
+            : $"Next: {_services.PrayerLabel(next.Prayer, next.Date)} at {PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)}")
         {
             Enabled = false
         };

@@ -25,3 +25,5 @@ TestResults/
 # Raw GeoNames downloads (only needed when regenerating the city list)
 assets-work/cities15000.txt
 assets-work/cities15000.zip
+
+releases/

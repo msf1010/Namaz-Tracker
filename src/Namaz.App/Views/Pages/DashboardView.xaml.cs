@@ -70,8 +70,8 @@ public partial class DashboardView : UserControl, IPageView
         if (next is not null)
         {
             NextCaption.Text = next.IsTomorrow ? "NEXT PRAYER · TOMORROW" : "NEXT PRAYER";
-            NextName.Text = next.Prayer.ToDisplayName();
-            NextArabic.Text = next.Prayer.ToArabicName();
+            NextName.Text = _services.PrayerLabel(next.Prayer, next.Date);
+            NextArabic.Text = _services.PrayerArabicLabel(next.Prayer, next.Date);
             NextTime.Text = PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat);
             UpdateCountdown();
             NextDetail.Text = $"{next.Time:dddd} at {PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)}";
@@ -118,7 +118,7 @@ public partial class DashboardView : UserControl, IPageView
             AttentionCard.Visibility = Visibility.Visible;
             AttentionHint.Text =
                 "These prayers are still unrecorded. Silence is never treated as a missed prayer — update them whenever you can.";
-            AttentionList.ItemsSource = attention.Select(o => new AttentionItemVm(o)).ToList();
+            AttentionList.ItemsSource = attention.Select(o => new AttentionItemVm(o, _services)).ToList();
         }
         else
         {
@@ -167,6 +167,13 @@ public partial class DashboardView : UserControl, IPageView
     {
         if (sender is Button { Tag: PrayerCardVm vm })
         {
+            // Friday Dhuhr: ask whether it was Jumuah or Dhuhr instead of recording it blindly.
+            if (AppServices.IsFridayDhuhr(vm.Occurrence))
+            {
+                EditOccurrence(vm.Occurrence, startAsPrayed: true);
+                return;
+            }
+
             var retroactive = vm.Occurrence.LocalDate < _services.Schedule.TodayDate;
             await _services.MarkPrayedAsync(vm.Occurrence, retroactive);
             Refresh();
@@ -191,14 +198,16 @@ public partial class DashboardView : UserControl, IPageView
         }
     }
 
-    private void EditOccurrence(PrayerOccurrence occurrence)
+    private void EditOccurrence(PrayerOccurrence occurrence, bool startAsPrayed = false)
     {
-        var dialog = PrayerEditDialog.Create(Window.GetWindow(this), occurrence);
+        var dialog = PrayerEditDialog.Create(Window.GetWindow(this), occurrence,
+            _services.IsJumuah(occurrence), startAsPrayed);
         if (dialog.ShowDialog() != true)
         {
             return;
         }
 
+        dialog.ApplyJumuahChoice(_services, occurrence);
         _services.MarkStatus(occurrence, dialog.SelectedStatus, dialog.Notes,
             retroactive: occurrence.LocalDate < _services.Schedule.TodayDate,
             confirmedAt: dialog.ConfirmedAt);
@@ -287,8 +296,8 @@ public partial class DashboardView : UserControl, IPageView
         public PrayerCardVm(PrayerOccurrence occurrence, AppServices services, DateTimeOffset now)
         {
             Occurrence = occurrence;
-            Name = occurrence.Prayer.ToDisplayName();
-            Arabic = occurrence.Prayer.ToArabicName();
+            Name = services.PrayerLabel(occurrence);
+            Arabic = services.PrayerArabicLabel(occurrence);
             TimeText = PrayerScheduleService.FormatTime(occurrence.Scheduled, services.Settings.ClockFormat);
             StatusText = occurrence.Status.ToDisplayName();
             StatusBackground = Resource(occurrence.Status switch
@@ -355,11 +364,11 @@ public partial class DashboardView : UserControl, IPageView
 
     public sealed class AttentionItemVm
     {
-        public AttentionItemVm(PrayerOccurrence occurrence)
+        public AttentionItemVm(PrayerOccurrence occurrence, AppServices services)
         {
             Occurrence = occurrence;
             DateText = occurrence.LocalDate.ToString("ddd, d MMM");
-            PrayerName = occurrence.Prayer.ToDisplayName();
+            PrayerName = services.PrayerLabel(occurrence);
             Detail = $"Scheduled {occurrence.Scheduled:HH:mm} · {occurrence.Status.ToDisplayName()}";
         }
 

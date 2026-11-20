@@ -119,6 +119,8 @@ public partial class App : Application
         _ = _services.RunScheduledBackupAsync();
         _ = RefreshAutomaticLocationAsync();
         Logger.Info("Startup complete. Reminders are " + (IsPaused ? "paused." : "active."));
+
+        _ = AppUpdater.CheckInBackgroundAsync();
     }
 
     private bool IsPaused =>
@@ -298,6 +300,8 @@ public partial class App : Application
         switch (action)
         {
             case ReminderAction.Prayed:
+            case ReminderAction.PrayedJumuah:
+                _services.SetJumuah(occurrence, action == ReminderAction.PrayedJumuah);
                 await _services.MarkPrayedAsync(occurrence,
                     retroactive: occurrence.LocalDate < _services.Schedule.TodayDate,
                     source: ConfirmationSource.Reminder);
@@ -333,9 +337,10 @@ public partial class App : Application
             }
 
             ShowShell();
-            var dialog = PrayerEditDialog.Create(_shell, occurrence);
+            var dialog = PrayerEditDialog.Create(_shell, occurrence, _services.IsJumuah(occurrence));
             if (dialog.ShowDialog() == true)
             {
+                dialog.ApplyJumuahChoice(_services, occurrence);
                 _services.MarkStatus(
                     occurrence,
                     dialog.SelectedStatus,

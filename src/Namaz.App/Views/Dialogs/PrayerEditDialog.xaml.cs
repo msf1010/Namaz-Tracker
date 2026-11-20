@@ -12,14 +12,19 @@ public partial class PrayerEditDialog : Window
 {
     private readonly PrayerOccurrence _occurrence;
 
-    private PrayerEditDialog(PrayerOccurrence occurrence)
+    private PrayerEditDialog(PrayerOccurrence occurrence, bool jumuah, bool startAsPrayed)
     {
         _occurrence = occurrence;
         InitializeComponent();
         ThemeManager.ApplyToWindow(this);
         WindowMotion.Attach(this);
 
-        TitleText.Text = $"{occurrence.Prayer.ToDisplayName()} · {occurrence.Prayer.ToArabicName()}";
+        JumuahAvailable = AppServices.IsFridayDhuhr(occurrence);
+        (jumuah ? JumuahAsOption : DhuhrAsOption).IsChecked = true;
+
+        TitleText.Text = jumuah
+            ? "Jumuah · الجمعة"
+            : $"{occurrence.Prayer.ToDisplayName()} · {occurrence.Prayer.ToArabicName()}";
         SubtitleText.Text =
             $"{occurrence.LocalDate:dddd, d MMMM yyyy} · scheduled {occurrence.Scheduled:HH:mm} · {occurrence.Location.DisplayName}";
 
@@ -28,7 +33,7 @@ public partial class PrayerEditDialog : Window
             PrayerStatus.Prayed => PrayedOption,
             PrayerStatus.Qaza => QazaOption,
             PrayerStatus.Missed => MissedOption,
-            _ => UnknownOption
+            _ => startAsPrayed ? PrayedOption : UnknownOption
         }).IsChecked = true;
 
         var time = occurrence.ConfirmedAt ?? (occurrence.Scheduled.Date < DateTime.Today
@@ -45,9 +50,25 @@ public partial class PrayerEditDialog : Window
 
     public string? Notes { get; private set; }
 
-    public static PrayerEditDialog Create(Window? owner, PrayerOccurrence occurrence)
+    /// <summary>True for a Friday Dhuhr, where the user can say it was prayed as Jumuah.</summary>
+    public bool JumuahAvailable { get; }
+
+    public bool PrayedAsJumuah => JumuahAsOption.IsChecked == true;
+
+    /// <summary>Stores the Dhuhr/Jumuah choice; only a prayed Friday Dhuhr counts as Jumuah.</summary>
+    public void ApplyJumuahChoice(AppServices services, PrayerOccurrence occurrence)
     {
-        var dialog = new PrayerEditDialog(occurrence)
+        if (JumuahAvailable)
+        {
+            // Only a prayed record carries a choice; otherwise the slot stays the Jumuah default.
+            services.SetJumuah(occurrence, SelectedStatus == PrayerStatus.Prayed ? PrayedAsJumuah : null);
+        }
+    }
+
+    public static PrayerEditDialog Create(Window? owner, PrayerOccurrence occurrence,
+        bool jumuah = false, bool startAsPrayed = false)
+    {
+        var dialog = new PrayerEditDialog(occurrence, jumuah, startAsPrayed)
         {
             Owner = owner is { IsVisible: true } ? owner : null,
             WindowStartupLocation = owner is { IsVisible: true }
@@ -68,6 +89,9 @@ public partial class PrayerEditDialog : Window
     private void UpdateStatusPanels()
     {
         ConfirmedPanel.Visibility = PrayedOption.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        JumuahPanel.Visibility = JumuahAvailable && PrayedOption.IsChecked == true
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         QazaHint.Visibility = QazaOption.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 

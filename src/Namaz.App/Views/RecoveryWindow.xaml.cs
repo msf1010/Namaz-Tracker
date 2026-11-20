@@ -82,13 +82,13 @@ public partial class RecoveryWindow : Window
         var title = new StackPanel { Orientation = Orientation.Horizontal };
         title.Children.Add(new TextBlock
         {
-            Text = occurrence.Prayer.ToDisplayName(),
+            Text = _services.PrayerLabel(occurrence),
             FontSize = 13.5,
             FontWeight = FontWeights.SemiBold
         });
         title.Children.Add(new TextBlock
         {
-            Text = occurrence.Prayer.ToArabicName(),
+            Text = _services.PrayerArabicLabel(occurrence),
             FontSize = 11.5,
             Foreground = (Brush)FindResource("TextSecondary"),
             Margin = new Thickness(7, 0, 0, 0)

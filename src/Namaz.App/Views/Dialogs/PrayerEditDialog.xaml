@@ -33,6 +33,18 @@
                        TextWrapping="Wrap" Visibility="Collapsed"
                        Text="Qaza means it was missed and will be made up later. It stops reminders and is never counted as prayed."/>
 
+            <StackPanel x:Name="JumuahPanel" Margin="0,16,0,0" Visibility="Collapsed">
+                <TextBlock Text="PRAYED AS" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                <Border Background="{DynamicResource SurfaceMuted}" CornerRadius="9" Padding="3">
+                    <UniformGrid Rows="1" Columns="2">
+                        <RadioButton x:Name="DhuhrAsOption" GroupName="PrayedAs" Content="Dhuhr"
+                                     Style="{StaticResource Segment}"/>
+                        <RadioButton x:Name="JumuahAsOption" GroupName="PrayedAs" Content="Jumuah"
+                                     Style="{StaticResource Segment}"/>
+                    </UniformGrid>
+                </Border>
+            </StackPanel>
+
             <StackPanel x:Name="ConfirmedPanel" Margin="0,16,0,0">
                 <TextBlock Text="CONFIRMED AT" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
                 <TextBox x:Name="ConfirmedTimeBox" Width="110" HorizontalAlignment="Left"/>

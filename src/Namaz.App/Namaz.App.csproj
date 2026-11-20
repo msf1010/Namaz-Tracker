@@ -14,6 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <StartupObject>Namaz.App.Program</StartupObject>
     <SelfContained>false</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <!-- WPF requires per-monitor DPI in the manifest; the WinForms analyzer only knows its own switch. -->
@@ -36,6 +37,10 @@
     <None Remove="Assets\chime.wav" />
     <Resource Include="Assets\chime.wav" />
     <Resource Include="Assets\namaz.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
 </Project>

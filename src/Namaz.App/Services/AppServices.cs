@@ -359,6 +359,41 @@ public sealed class AppServices : IDisposable
         RaiseStateChanged();
     }
 
+    /// <summary>Dhuhr on a Friday can be prayed as Jumuah instead.</summary>
+    public static bool IsFridayDhuhr(PrayerOccurrence occurrence)
+        => occurrence.Prayer == Prayer.Dhuhr && occurrence.LocalDate.DayOfWeek == DayOfWeek.Friday;
+
+    /// <summary>On Fridays the Dhuhr slot is Jumuah everywhere, unless the user recorded that
+    /// they prayed Dhuhr instead.</summary>
+    public bool IsJumuah(Prayer prayer, DateOnly date)
+        => prayer == Prayer.Dhuhr && date.DayOfWeek == DayOfWeek.Friday
+           && (State.GetJumuahChoice(date) ?? true);
+
+    public bool IsJumuah(PrayerOccurrence occurrence) => IsJumuah(occurrence.Prayer, occurrence.LocalDate);
+
+    /// <summary>Records the choice; null clears it so the slot goes back to the Jumuah default.</summary>
+    public void SetJumuah(PrayerOccurrence occurrence, bool? jumuah)
+    {
+        if (!IsFridayDhuhr(occurrence) || State.GetJumuahChoice(occurrence.LocalDate) == jumuah)
+        {
+            return;
+        }
+
+        State.SetJumuahChoice(occurrence.LocalDate, jumuah);
+        RaiseStateChanged();
+    }
+
+    public string PrayerLabel(Prayer prayer, DateOnly date)
+        => IsJumuah(prayer, date) ? "Jumuah" : prayer.ToDisplayName();
+
+    public string PrayerArabicLabel(Prayer prayer, DateOnly date)
+        => IsJumuah(prayer, date) ? "الجمعة" : prayer.ToArabicName();
+
+    public string PrayerLabel(PrayerOccurrence occurrence) => PrayerLabel(occurrence.Prayer, occurrence.LocalDate);
+
+    public string PrayerArabicLabel(PrayerOccurrence occurrence)
+        => PrayerArabicLabel(occurrence.Prayer, occurrence.LocalDate);
+
     public void RaiseStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Re-reads persisted state after the database file was replaced by a restore.</summary>

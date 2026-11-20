@@ -9,6 +9,8 @@ namespace Namaz.App.Services;
 
 public sealed record NextPrayerInfo(Prayer Prayer, DateTimeOffset Time, DateOnly Date, bool IsTomorrow);
 
+public sealed record CurrentPrayerInfo(PrayerOccurrence Occurrence, DateTimeOffset EndsAt);
+
 /// <summary>
 /// Materializes prayer instances for the local day and calculates today's/next schedules.
 /// Rows are only ever inserted when missing; existing snapshots are what history reads from.
@@ -73,6 +75,41 @@ public sealed class PrayerScheduleService
         var nextFajr = _occurrences.GetByDate(occurrence.LocalDate.AddDays(1))
             .FirstOrDefault(o => o.Prayer == Prayer.Fajr);
         return nextFajr?.Scheduled ?? Calculate(occurrence.LocalDate.AddDays(1))?.Fajr;
+    }
+
+    /// <summary>The obligatory prayer whose time has started, whose window is still open and
+    /// which has not been answered yet. Null once it is marked (or the window closes), which is
+    /// when the sidebar goes back to showing the next prayer.</summary>
+    public CurrentPrayerInfo? CurrentUnrecordedPrayer()
+    {
+        if (Location is null)
+        {
+            return null;
+        }
+
+        var now = _clock.UtcNow;
+        var today = TodayDate;
+        PrayerOccurrence? best = null;
+
+        // Yesterday matters because Isha's window runs past midnight.
+        foreach (var date in new[] { today.AddDays(-1), today })
+        {
+            foreach (var occurrence in _occurrences.GetByDate(date))
+            {
+                if (occurrence.Prayer.IsObligatory() && occurrence.IsUnresolved && occurrence.Scheduled <= now
+                    && (best is null || occurrence.Scheduled > best.Scheduled))
+                {
+                    best = occurrence;
+                }
+            }
+        }
+
+        if (best is null || WindowEndsAt(best) is not { } ends || ends <= now)
+        {
+            return null;
+        }
+
+        return new CurrentPrayerInfo(best, ends);
     }
 
     public NextPrayerInfo? NextPrayer

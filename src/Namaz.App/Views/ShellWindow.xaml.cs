@@ -19,6 +19,8 @@ public partial class ShellWindow : Window
     private bool _ready;
     private bool _hasShownTrayHint;
     private bool _hiding;
+    private int _tickCount;
+    private CurrentPrayerInfo? _current;
 
     public ShellWindow(AppServices services)
     {
@@ -47,7 +49,16 @@ public partial class ShellWindow : Window
         };
         _clockTimer.Tick += (_, _) =>
         {
-            UpdateCountdown();
+            // Re-check which prayer the card should show (a new prayer time may have started).
+            if (++_tickCount % 5 == 0)
+            {
+                UpdateSidebar();
+            }
+            else
+            {
+                UpdateCountdown();
+            }
+
             if (PageHost.Content is DashboardView dashboard)
             {
                 dashboard.UpdateCountdown();
@@ -184,8 +195,21 @@ public partial class ShellWindow : Window
     private void UpdateSidebar()
     {
         var next = _services.Schedule.NextPrayer;
-        if (next is null)
+        _current = _services.Schedule.CurrentUnrecordedPrayer();
+
+        if (_current is not null)
         {
+            // The prayer that is in its window and not yet answered stays on the card, with
+            // the time left to pray it, until it is marked.
+            var occurrence = _current.Occurrence;
+            NextPrayerCaption.Text = "CURRENT PRAYER";
+            NextPrayerName.Text = _services.PrayerLabel(occurrence);
+            NextPrayerTime.Text = PrayerScheduleService.FormatTime(occurrence.Scheduled, _services.Settings.ClockFormat);
+            NextPrayerArabic.Text = _services.PrayerArabicLabel(occurrence);
+        }
+        else if (next is null)
+        {
+            NextPrayerCaption.Text = "NEXT PRAYER";
             NextPrayerName.Text = "Location needed";
             NextPrayerTime.Text = "—";
             NextPrayerArabic.Text = string.Empty;
@@ -194,9 +218,10 @@ public partial class ShellWindow : Window
         }
         else
         {
-            NextPrayerName.Text = next.Prayer.ToDisplayName() + (next.IsTomorrow ? " · tomorrow" : string.Empty);
+            NextPrayerCaption.Text = "NEXT PRAYER";
+            NextPrayerName.Text = _services.PrayerLabel(next.Prayer, next.Date) + (next.IsTomorrow ? " · tomorrow" : string.Empty);
             NextPrayerTime.Text = PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat);
-            NextPrayerArabic.Text = next.Prayer.ToArabicName();
+            NextPrayerArabic.Text = _services.PrayerArabicLabel(next.Prayer, next.Date);
         }
 
         var paused = _services.Settings.RemindersPaused || !_services.Settings.RemindersEnabled;
@@ -213,6 +238,23 @@ public partial class ShellWindow : Window
 
     private void UpdateCountdown()
     {
+        if (_current is not null)
+        {
+            var left = _current.EndsAt - _services.Now;
+            if (left <= TimeSpan.Zero)
+            {
+                UpdateSidebar();
+                return;
+            }
+
+            NextPrayerCountdown.Text = $"{PrayerScheduleService.FormatCountdown(left)} left to pray";
+            var total = (_current.EndsAt - _current.Occurrence.Scheduled).TotalSeconds;
+
+            // The bar drains as the window closes: full at the start of the prayer time.
+            NextPrayerProgress.Value = total <= 0 ? 0 : Math.Clamp(left.TotalSeconds / total, 0, 1);
+            return;
+        }
+
         var next = _services.Schedule.NextPrayer;
         if (next is null)
         {

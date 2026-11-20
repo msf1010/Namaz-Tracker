@@ -328,7 +328,7 @@ public partial class HistoryView : UserControl, IPageView
         var chips = new UniformGrid { Columns = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 0) };
         foreach (var prayer in PrayerExtensions.Tracked)
         {
-            chips.Children.Add(BuildWeekChip(prayer, records?.FirstOrDefault(r => r.Prayer == prayer)));
+            chips.Children.Add(BuildWeekChip(prayer, records?.FirstOrDefault(r => r.Prayer == prayer), date));
         }
 
         Grid.SetColumn(chips, 1);
@@ -343,8 +343,9 @@ public partial class HistoryView : UserControl, IPageView
         return button;
     }
 
-    private Border BuildWeekChip(Prayer prayer, PrayerOccurrence? occurrence)
+    private Border BuildWeekChip(Prayer prayer, PrayerOccurrence? occurrence, DateOnly date)
     {
+        var label = _services.PrayerLabel(prayer, date);
         var status = occurrence?.Status ?? PrayerStatus.Unknown;
         var chip = new Border
         {
@@ -353,14 +354,14 @@ public partial class HistoryView : UserControl, IPageView
             Padding = new Thickness(2, 5, 2, 5),
             Margin = new Thickness(2, 0, 2, 0),
             ToolTip = occurrence is null
-                ? prayer.ToDisplayName() + " · not recorded"
-                : $"{prayer.ToDisplayName()} · {occurrence.Status.ToDisplayName()} · " +
+                ? label + " · not recorded"
+                : $"{label} · {occurrence.Status.ToDisplayName()} · " +
                   PrayerScheduleService.FormatTime(occurrence.Scheduled, _services.Settings.ClockFormat)
         };
 
         chip.Child = new TextBlock
         {
-            Text = prayer.ToDisplayName()[..1],
+            Text = label[..1],
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Foreground = StrongFor(status),
@@ -505,14 +506,14 @@ public partial class HistoryView : UserControl, IPageView
         var title = new StackPanel { Orientation = Orientation.Horizontal };
         title.Children.Add(new TextBlock
         {
-            Text = prayer.ToDisplayName(),
+            Text = _services.PrayerLabel(prayer, _selected),
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = Res("TextPrimary")
         });
         title.Children.Add(new TextBlock
         {
-            Text = prayer.ToArabicName(),
+            Text = _services.PrayerArabicLabel(prayer, _selected),
             FontSize = 13,
             Foreground = Res("TextSecondary"),
             Margin = new Thickness(8, 0, 0, 0)
@@ -841,14 +842,14 @@ public partial class HistoryView : UserControl, IPageView
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
         titleRow.Children.Add(new TextBlock
         {
-            Text = prayer.ToDisplayName(),
+            Text = _services.PrayerLabel(prayer, _selected),
             FontSize = 13.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = Res("TextPrimary")
         });
         titleRow.Children.Add(new TextBlock
         {
-            Text = prayer.ToArabicName(),
+            Text = _services.PrayerArabicLabel(prayer, _selected),
             FontSize = 12,
             Foreground = Res("TextSecondary"),
             Margin = new Thickness(7, 0, 0, 0)
@@ -1022,7 +1023,7 @@ public partial class HistoryView : UserControl, IPageView
 
     private void EditOccurrence(PrayerOccurrence occurrence)
     {
-        var dialog = PrayerEditDialog.Create(Window.GetWindow(this), occurrence);
+        var dialog = PrayerEditDialog.Create(Window.GetWindow(this), occurrence, _services.IsJumuah(occurrence));
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -1034,6 +1035,8 @@ public partial class HistoryView : UserControl, IPageView
         {
             return;
         }
+
+        dialog.ApplyJumuahChoice(_services, occurrence);
 
         _services.MarkStatus(occurrence, dialog.SelectedStatus, dialog.Notes,
             retroactive: occurrence.LocalDate < _services.Schedule.TodayDate,

@@ -17,7 +17,8 @@ public enum ReminderAction
     NotYet = 2,
     Snooze = 3,
     MarkManually = 4,
-    Dismiss = 5
+    Dismiss = 5,
+    PrayedJumuah = 6
 }
 
 public partial class ReminderPopup : Window
@@ -42,11 +43,19 @@ public partial class ReminderPopup : Window
         Topmost = settings.AlwaysOnTop;
         CloseButton.Visibility = Visibility.Collapsed;
 
-        PrayerName.Text = occurrence.Prayer.ToDisplayName();
-        PrayerArabic.Text = occurrence.Prayer.ToArabicName();
+        var friday = AppServices.IsFridayDhuhr(occurrence);
+        PrayerName.Text = friday ? "Jumuah" : occurrence.Prayer.ToDisplayName();
+        PrayerArabic.Text = friday ? "الجمعة" : occurrence.Prayer.ToArabicName();
         var timeLabel = PrayerScheduleService.FormatTime(occurrence.Scheduled, settings.ClockFormat);
         TimeText.Text = timeLabel;
         QuestionText.Text = $"Did you pray {occurrence.Prayer.ToDisplayName()}?";
+
+        if (AppServices.IsFridayDhuhr(occurrence))
+        {
+            QuestionText.Text = "Did you pray Jumuah?";
+            PrayedButton.Content = "Yes, I prayed Jumuah";
+            PrayedDhuhrButton.Visibility = Visibility.Visible;
+        }
 
         _clockOffset = now - DateTimeOffset.UtcNow;
         UpdateLateText();
@@ -196,7 +205,11 @@ public partial class ReminderPopup : Window
         HoldHintText.Visibility = Visibility.Visible;
     }
 
-    private void Prayed_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.Prayed);
+    // On a Friday the main button records Jumuah; the secondary one records plain Dhuhr.
+    private void Prayed_Click(object sender, RoutedEventArgs e)
+        => Choose(AppServices.IsFridayDhuhr(_occurrence) ? ReminderAction.PrayedJumuah : ReminderAction.Prayed);
+
+    private void PrayedDhuhr_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.Prayed);
 
     private void Manual_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.MarkManually);
 
