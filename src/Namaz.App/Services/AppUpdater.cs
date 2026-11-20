@@ -11,7 +11,8 @@ namespace Namaz.App.Services;
 /// </summary>
 public static class AppUpdater
 {
-    private const string RepositoryUrl = "https://github.com/msf1010/Namaz-Tracker";
+    // Public repo that holds only installers. The source code lives in the private Namaz-Tracker repo.
+    private const string RepositoryUrl = "https://github.com/msf1010/Namaz-Releases";
 
     public static async Task CheckInBackgroundAsync()
     {
