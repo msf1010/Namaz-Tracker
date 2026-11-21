@@ -193,14 +193,14 @@ public static class HadithLibrary
     }
 
     private static readonly Random Random = new();
-    private static readonly Dictionary<IReadOnlyList<Hadith>, Queue<Hadith>> Bags = new();
     private static Hadith? _last;
 
-    /// <summary>Picks a hadith for the prayer, skipping any the user switched off. On Fridays the
-    /// Dhuhr slot uses the Jumuah list. Mostly the prayer's own ahadith, sometimes a general
-    /// one. Each list is shuffled and used up completely before any hadith in it comes round
-    /// again. Returns null when everything is switched off.</summary>
-    public static Hadith? Pick(Prayer prayer, bool jumuah, ICollection<string>? disabled = null)
+    /// <summary>Picks a hadith for the prayer that has not been shown yet, skipping any the user
+    /// switched off. On Fridays the Dhuhr slot uses the Jumuah list. Mostly the prayer's own
+    /// ahadith, sometimes a general one. <paramref name="shown"/> is the record of what has
+    /// already been shown; it is updated here and the caller saves it. Only when everything
+    /// available has been shown does the cycle start again. Returns null if all are switched off.</summary>
+    public static Hadith? Pick(Prayer prayer, bool jumuah, ICollection<string>? disabled, ISet<string> shown)
     {
         var own = jumuah ? Jumuah : prayer switch
         {
@@ -212,60 +212,48 @@ public static class HadithLibrary
             _ => General
         };
 
+        bool Allowed(Hadith h) => disabled is null || !disabled.Contains(h.Source);
+
         lock (Random)
         {
             var first = Random.Next(100) < 35 ? General : own;
             var second = ReferenceEquals(first, General) ? own : General;
-            var choice = Next(first, disabled) ?? Next(second, disabled);
 
-            // A hadith shared by two lists must not show twice running.
-            if (choice is not null && ReferenceEquals(choice, _last))
+            var available = first.Concat(second).Where(Allowed).DistinctBy(h => h.Source).ToList();
+            if (available.Count == 0)
             {
-                choice = Next(first, disabled) ?? choice;
+                return null;
             }
 
-            _last = choice;
-            return choice;
+            foreach (var candidates in new[] { first, second })
+            {
+                var fresh = candidates.Where(h => Allowed(h) && !shown.Contains(h.Source)).ToList();
+                if (fresh.Count > 0)
+                {
+                    return Remember(fresh[Random.Next(fresh.Count)], shown);
+                }
+            }
+
+            // Everything available has been shown: start a new round for these lists only.
+            foreach (var hadith in available)
+            {
+                shown.Remove(hadith.Source);
+            }
+
+            var again = available.Where(h => !ReferenceEquals(h, _last)).ToList();
+            if (again.Count == 0)
+            {
+                again = available;
+            }
+
+            return Remember(again[Random.Next(again.Count)], shown);
         }
     }
 
-    private static Hadith? Next(IReadOnlyList<Hadith> pool, ICollection<string>? disabled)
+    private static Hadith Remember(Hadith hadith, ISet<string> shown)
     {
-        bool Allowed(Hadith h) => disabled is null || !disabled.Contains(h.Source);
-
-        if (!pool.Any(Allowed))
-        {
-            return null;
-        }
-
-        if (!Bags.TryGetValue(pool, out var bag))
-        {
-            bag = new Queue<Hadith>();
-            Bags[pool] = bag;
-        }
-
-        while (true)
-        {
-            if (bag.Count == 0)
-            {
-                var shuffled = pool.ToList();
-                for (var i = shuffled.Count - 1; i > 0; i--)
-                {
-                    var j = Random.Next(i + 1);
-                    (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
-                }
-
-                foreach (var hadith in shuffled)
-                {
-                    bag.Enqueue(hadith);
-                }
-            }
-
-            var next = bag.Dequeue();
-            if (Allowed(next))
-            {
-                return next;
-            }
-        }
+        shown.Add(hadith.Source);
+        _last = hadith;
+        return hadith;
     }
 }

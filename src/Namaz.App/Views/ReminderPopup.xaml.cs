@@ -33,7 +33,8 @@ public partial class ReminderPopup : Window
     private HoldToActivate? _notYetHold;
     private HoldToActivate? _snoozeHold;
 
-    public ReminderPopup(PrayerOccurrence occurrence, AppSettings settings, int attemptNumber, DateTimeOffset now)
+    public ReminderPopup(PrayerOccurrence occurrence, AppSettings settings, int attemptNumber, DateTimeOffset now,
+        AppServices? services = null)
     {
         _occurrence = occurrence;
         _settings = settings;
@@ -60,8 +61,11 @@ public partial class ReminderPopup : Window
         if (settings.ShowHadith)
         {
             // Fridays' Dhuhr slot is Jumuah, so it gets the Jumuah ahadith.
-            var hadith = HadithLibrary.Pick(occurrence.Prayer, AppServices.IsFridayDhuhr(occurrence),
-                settings.DisabledHadith);
+            // A test reminder (no services) must not use up the history.
+            var jumuah = AppServices.IsFridayDhuhr(occurrence);
+            var hadith = services is not null
+                ? services.PickHadith(occurrence.Prayer, jumuah)
+                : HadithLibrary.Pick(occurrence.Prayer, jumuah, settings.DisabledHadith, new HashSet<string>());
             if (hadith is not null)
             {
                 HadithText.Text = "“" + hadith.Text + "”";

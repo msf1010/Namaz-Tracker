@@ -331,7 +331,7 @@ public partial class App : Application
             return;
         }
 
-        var popup = new ReminderPopup(occurrence, _services.Settings, args.AttemptNumber, _services.Now);
+        var popup = new ReminderPopup(occurrence, _services.Settings, args.AttemptNumber, _services.Now, _services);
         _popup = popup;
         _popupOccurrenceId = occurrence.Id;
 

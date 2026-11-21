@@ -391,6 +391,35 @@ public sealed class AppServices : IDisposable
         RaiseStateChanged();
     }
 
+    private const string HadithShownKey = "hadith_shown";
+    private readonly object _hadithLock = new();
+
+    /// <summary>The hadith for a reminder. Which ones were already shown is saved, so none comes
+    /// round again until the rest have been shown, even after Namaz restarts.</summary>
+    public Hadith? PickHadith(Prayer prayer, bool jumuah)
+    {
+        lock (_hadithLock)
+        {
+            try
+            {
+                var known = HadithLibrary.Catalog.Select(entry => entry.Item.Source).ToHashSet();
+                var shown = (State.GetString(HadithShownKey) ?? string.Empty)
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(known.Contains)
+                    .ToHashSet();
+
+                var hadith = HadithLibrary.Pick(prayer, jumuah, Settings.DisabledHadith, shown);
+                State.SetString(HadithShownKey, string.Join('\n', shown));
+                return hadith;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Could not use the hadith history: {ex.Message}");
+                return HadithLibrary.Pick(prayer, jumuah, Settings.DisabledHadith, new HashSet<string>());
+            }
+        }
+    }
+
     public string PrayerLabel(Prayer prayer, DateOnly date)
         => IsJumuah(prayer, date) ? "Jumuah" : prayer.ToDisplayName();
 
