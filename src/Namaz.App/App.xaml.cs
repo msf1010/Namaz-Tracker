@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -8,6 +9,7 @@ using Namaz.App.Views.Dialogs;
 using Namaz.Core.Domain;
 using Namaz.Core.Reminders;
 using Namaz.Core.Settings;
+using Namaz.Data;
 
 namespace Namaz.App;
 
@@ -30,10 +32,25 @@ public partial class App : Application
         base.OnStartup(e);
         RegisterExceptionHandling();
 
+        // Launched by the auto-restart task: act only if the last session died, and stay hidden.
+        var keepAlive = e.Args.Any(arg =>
+            string.Equals(arg, WatchdogManager.KeepAliveArgument, StringComparison.OrdinalIgnoreCase));
+
         _instance = new SingleInstance();
         if (!_instance.TryAcquire())
         {
-            SingleInstance.SignalExistingInstance();
+            if (!keepAlive)
+            {
+                SingleInstance.SignalExistingInstance();
+            }
+
+            Shutdown(0);
+            return;
+        }
+
+        if (keepAlive && !PreviousSessionDied())
+        {
+            _instance.Dispose();
             Shutdown(0);
             return;
         }
@@ -53,6 +70,39 @@ public partial class App : Application
             _instance.Dispose();
             Shutdown(1);
             return;
+        }
+
+        // If the last run never wrote "exited" it was killed or crashed; the heartbeat (written
+        // every ~45 s while running) says when it was last alive.
+        try
+        {
+            if (_services.State.GetString("clean_exit") == "0")
+            {
+                var lastAlive = _services.State.LastHeartbeat?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+                Logger.Warn("The previous session ended without a clean exit (killed or crashed). " +
+                            $"It was last alive at {lastAlive ?? "unknown"}.");
+            }
+
+            _services.State.SetString("clean_exit", "0");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Could not record session state: {ex.Message}");
+        }
+
+        if (keepAlive)
+        {
+            if (!_services.Settings.AutoRestartWatchdog || !_services.Settings.OnboardingCompleted)
+            {
+                // Switched off (or never set up): remove the task and leave quietly.
+                WatchdogManager.ApplyBlocking(false);
+                _services.Dispose();
+                _instance.Dispose();
+                Shutdown(0);
+                return;
+            }
+
+            Logger.Info("Restarted by the auto-restart task after an unexpected stop.");
         }
 
         ThemeManager.Initialize(this, _services.Settings.Theme);
@@ -90,9 +140,8 @@ public partial class App : Application
 
         var launchedAtSignIn = e.Args.Any(arg =>
             string.Equals(arg, "--startup", StringComparison.OrdinalIgnoreCase));
-        var startHidden = onboardingCompleted
-                          && launchedAtSignIn
-                          && _services.Settings.StartMinimized;
+        var startHidden = keepAlive
+                          || (onboardingCompleted && launchedAtSignIn && _services.Settings.StartMinimized);
 
         if (!startHidden)
         {
@@ -439,6 +488,27 @@ public partial class App : Application
         return 2 * radius * Math.Asin(Math.Min(1, Math.Sqrt(a)));
     }
 
+    /// <summary>True when the previous Namaz session never recorded a clean exit. Reads the flag
+    /// directly so a watchdog launch that has nothing to do stays cheap.</summary>
+    private static bool PreviousSessionDied()
+    {
+        try
+        {
+            if (!File.Exists(AppPaths.DatabasePath))
+            {
+                return false;
+            }
+
+            return new AppStateRepository(new NamazDatabase(AppPaths.DatabasePath))
+                .GetString("clean_exit") == "0";
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Watchdog could not read the session state: {ex.Message}");
+            return false;
+        }
+    }
+
     private void RegisterExceptionHandling()
     {
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -527,6 +597,15 @@ public partial class App : Application
         catch (Exception ex)
         {
             Logger.Warn($"Shell cleanup failed: {ex.Message}");
+        }
+
+        try
+        {
+            _services?.State.SetString("clean_exit", "1");
+        }
+        catch
+        {
+            // Best effort only.
         }
 
         _services?.Dispose();

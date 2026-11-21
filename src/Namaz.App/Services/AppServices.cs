@@ -82,6 +82,9 @@ public sealed class AppServices : IDisposable
             StartupManager.SetEnabled(true);
         }
 
+        // Also refreshes the task's path if Namaz was moved or updated.
+        WatchdogManager.Apply(Settings.AutoRestartWatchdog);
+
         Logger.Info($"Namaz started. Database: {Database.FilePath}. Location: {Location?.DisplayName ?? "not set"}.");
     }
 
@@ -148,6 +151,11 @@ public sealed class AppServices : IDisposable
         Schedule.Update(settings, Location);
         ThemeManager.Apply(settings.Theme);
         StartupManager.SetEnabled(settings.StartWithWindows);
+        if (previous.AutoRestartWatchdog != settings.AutoRestartWatchdog)
+        {
+            WatchdogManager.Apply(settings.AutoRestartWatchdog);
+        }
+
         _ = Reminders.SetPausedAsync(settings.RemindersPaused || !settings.RemindersEnabled);
 
         SettingsSaved?.Invoke(this, settings);

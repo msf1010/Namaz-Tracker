@@ -111,6 +111,7 @@ public partial class SettingsView : UserControl, IPageView
         StartWithWindowsToggle.IsChecked = settings.StartWithWindows;
         StartMinimizedToggle.IsChecked = settings.StartMinimized;
         CloseToTrayToggle.IsChecked = settings.CloseToTray;
+        AutoRestartToggle.IsChecked = settings.AutoRestartWatchdog;
         ShowSunriseToggle.IsChecked = settings.ShowSunrise;
 
         MethodBox.SelectedValue = settings.CalculationMethodId;
@@ -345,6 +346,7 @@ public partial class SettingsView : UserControl, IPageView
         settings.StartWithWindows = StartWithWindowsToggle.IsChecked == true;
         settings.StartMinimized = StartMinimizedToggle.IsChecked == true;
         settings.CloseToTray = CloseToTrayToggle.IsChecked == true;
+        settings.AutoRestartWatchdog = AutoRestartToggle.IsChecked == true;
         settings.ShowSunrise = ShowSunriseToggle.IsChecked == true;
         settings.RefreshLocationDaily = RefreshLocationToggle.IsChecked == true;
 

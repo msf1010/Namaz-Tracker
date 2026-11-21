@@ -147,6 +147,21 @@
                                           Checked="Control_Changed" Unchecked="Control_Changed"/>
                         </Grid>
 
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Restart automatically" Style="{StaticResource SettingName}"/>
+                                <TextBlock Text="If Namaz stops unexpectedly, restart it in the notification area within a few minutes so reminders keep coming. Closing it with Exit in the tray menu is respected."
+                                           Style="{StaticResource SettingDesc}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton x:Name="AutoRestartToggle" Grid.Column="1"
+                                          Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                          Checked="Control_Changed" Unchecked="Control_Changed"/>
+                        </Grid>
+
                         <StackPanel x:Name="DisplaysPanel" Visibility="Collapsed">
                             <TextBlock Text="SCREENS" Style="{StaticResource Caption}" Margin="0,2,0,8"/>
                             <TextBlock Text="Applies while more than one monitor is connected. A choice is remembered if that monitor is unplugged; the primary display is used until it is back."

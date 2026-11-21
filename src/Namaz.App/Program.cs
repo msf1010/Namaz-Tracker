@@ -9,7 +9,9 @@ public static class Program
     {
         // Must run first: handles the installer's hooks (install, update, uninstall) and exits
         // for them. In a normal launch, or when run from a build folder, it does nothing.
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => Services.WatchdogManager.ApplyBlocking(false))
+            .Run();
 
         var app = new App();
         app.InitializeComponent();

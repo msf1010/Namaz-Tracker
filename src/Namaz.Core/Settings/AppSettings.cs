@@ -24,6 +24,9 @@ public sealed class AppSettings
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; }
     public bool CloseToTray { get; set; } = true;
+
+    // A scheduled task restarts Namaz (in the tray) if it stops unexpectedly.
+    public bool AutoRestartWatchdog { get; set; } = true;
     public bool ShowSunrise { get; set; } = true;
     public bool OnboardingCompleted { get; set; }
 
