@@ -403,19 +403,28 @@ public sealed class AppServices : IDisposable
             try
             {
                 var known = HadithLibrary.Catalog.Select(entry => entry.Item.Source).ToHashSet();
-                var shown = (State.GetString(HadithShownKey) ?? string.Empty)
-                    .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                    .Where(known.Contains)
-                    .ToHashSet();
+                // One "source<TAB>counter" per line. An older save was just a list of sources,
+                // so a line without a counter counts as shown once, long ago.
+                var lastShown = new Dictionary<string, long>();
+                foreach (var line in (State.GetString(HadithShownKey) ?? string.Empty)
+                             .Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = line.Split('\t');
+                    if (known.Contains(parts[0]))
+                    {
+                        lastShown[parts[0]] = parts.Length > 1 && long.TryParse(parts[1], out var n) ? n : 1;
+                    }
+                }
 
-                var hadith = HadithLibrary.Pick(prayer, jumuah, Settings.DisabledHadith, shown);
-                State.SetString(HadithShownKey, string.Join('\n', shown));
+                var hadith = HadithLibrary.Pick(prayer, jumuah, Settings.DisabledHadith, lastShown);
+                State.SetString(HadithShownKey,
+                    string.Join('\n', lastShown.Select(entry => entry.Key + "\t" + entry.Value)));
                 return hadith;
             }
             catch (Exception ex)
             {
                 Logger.Warn($"Could not use the hadith history: {ex.Message}");
-                return HadithLibrary.Pick(prayer, jumuah, Settings.DisabledHadith, new HashSet<string>());
+                return HadithLibrary.Pick(prayer, jumuah, Settings.DisabledHadith, new Dictionary<string, long>());
             }
         }
     }

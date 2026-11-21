@@ -193,67 +193,65 @@ public static class HadithLibrary
     }
 
     private static readonly Random Random = new();
-    private static Hadith? _last;
 
-    /// <summary>Picks a hadith for the prayer that has not been shown yet, skipping any the user
-    /// switched off. On Fridays the Dhuhr slot uses the Jumuah list. Mostly the prayer's own
-    /// ahadith, sometimes a general one. <paramref name="shown"/> is the record of what has
-    /// already been shown; it is updated here and the caller saves it. Only when everything
-    /// available has been shown does the cycle start again. Returns null if all are switched off.</summary>
-    public static Hadith? Pick(Prayer prayer, bool jumuah, ICollection<string>? disabled, ISet<string> shown)
+    private static IReadOnlyList<Hadith> OwnList(Prayer prayer, bool jumuah) => jumuah ? Jumuah : prayer switch
     {
-        var own = jumuah ? Jumuah : prayer switch
-        {
-            Prayer.Fajr => Fajr,
-            Prayer.Dhuhr => Dhuhr,
-            Prayer.Asr => Asr,
-            Prayer.Maghrib => Maghrib,
-            Prayer.Isha => Isha,
-            _ => General
-        };
+        Prayer.Fajr => Fajr,
+        Prayer.Dhuhr => Dhuhr,
+        Prayer.Asr => Asr,
+        Prayer.Maghrib => Maghrib,
+        Prayer.Isha => Isha,
+        _ => General
+    };
 
-        bool Allowed(Hadith h) => disabled is null || !disabled.Contains(h.Source);
+    /// <summary>Everything a reminder for this prayer may show: its own ahadith plus the general
+    /// ones, minus any the user switched off.</summary>
+    public static IReadOnlyList<Hadith> AvailableFor(Prayer prayer, bool jumuah, ICollection<string>? disabled)
+        => OwnList(prayer, jumuah).Concat(General)
+            .Where(h => disabled is null || !disabled.Contains(h.Source))
+            .DistinctBy(h => h.Source)
+            .ToList();
+
+    /// <summary>
+    /// Picks the hadith for a reminder. <paramref name="lastShown"/> remembers, for every hadith
+    /// ever shown at ANY prayer, a counter of when it was shown (higher = more recent). A hadith
+    /// that has not been shown yet always comes first (mostly the prayer's own, sometimes a
+    /// general one). Once all of them have been shown, the one shown longest ago comes next, so
+    /// nothing repeats at any prayer until the others have had their turn. The dictionary is
+    /// updated here and saved by the caller. Returns null when everything is switched off.
+    /// </summary>
+    public static Hadith? Pick(Prayer prayer, bool jumuah, ICollection<string>? disabled,
+        IDictionary<string, long> lastShown)
+    {
+        var own = OwnList(prayer, jumuah);
+        var available = AvailableFor(prayer, jumuah, disabled);
+        if (available.Count == 0)
+        {
+            return null;
+        }
 
         lock (Random)
         {
-            var first = Random.Next(100) < 35 ? General : own;
-            var second = ReferenceEquals(first, General) ? own : General;
-
-            var available = first.Concat(second).Where(Allowed).DistinctBy(h => h.Source).ToList();
-            if (available.Count == 0)
+            Hadith choice;
+            var unseen = available.Where(h => !lastShown.ContainsKey(h.Source)).ToList();
+            if (unseen.Count > 0)
             {
-                return null;
+                var ownUnseen = unseen.Where(h => own.Contains(h)).ToList();
+                var generalUnseen = unseen.Where(h => !own.Contains(h)).ToList();
+                var from = ownUnseen.Count > 0 && (generalUnseen.Count == 0 || Random.Next(100) < 65)
+                    ? ownUnseen
+                    : generalUnseen;
+                choice = from[Random.Next(from.Count)];
+            }
+            else
+            {
+                var oldest = available.Min(h => lastShown[h.Source]);
+                var candidates = available.Where(h => lastShown[h.Source] == oldest).ToList();
+                choice = candidates[Random.Next(candidates.Count)];
             }
 
-            foreach (var candidates in new[] { first, second })
-            {
-                var fresh = candidates.Where(h => Allowed(h) && !shown.Contains(h.Source)).ToList();
-                if (fresh.Count > 0)
-                {
-                    return Remember(fresh[Random.Next(fresh.Count)], shown);
-                }
-            }
-
-            // Everything available has been shown: start a new round for these lists only.
-            foreach (var hadith in available)
-            {
-                shown.Remove(hadith.Source);
-            }
-
-            var again = available.Where(h => !ReferenceEquals(h, _last)).ToList();
-            if (again.Count == 0)
-            {
-                again = available;
-            }
-
-            return Remember(again[Random.Next(again.Count)], shown);
+            lastShown[choice.Source] = (lastShown.Count == 0 ? 0 : lastShown.Values.Max()) + 1;
+            return choice;
         }
-    }
-
-    private static Hadith Remember(Hadith hadith, ISet<string> shown)
-    {
-        shown.Add(hadith.Source);
-        _last = hadith;
-        return hadith;
     }
 }

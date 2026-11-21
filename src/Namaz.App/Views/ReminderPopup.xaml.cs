@@ -65,7 +65,7 @@ public partial class ReminderPopup : Window
             var jumuah = AppServices.IsFridayDhuhr(occurrence);
             var hadith = services is not null
                 ? services.PickHadith(occurrence.Prayer, jumuah)
-                : HadithLibrary.Pick(occurrence.Prayer, jumuah, settings.DisabledHadith, new HashSet<string>());
+                : HadithLibrary.Pick(occurrence.Prayer, jumuah, settings.DisabledHadith, new Dictionary<string, long>());
             if (hadith is not null)
             {
                 HadithText.Text = "“" + hadith.Text + "”";
