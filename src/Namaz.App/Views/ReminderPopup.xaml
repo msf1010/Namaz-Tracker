@@ -90,9 +90,6 @@
                        Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center"
                        TextAlignment="Center" Margin="0,6,0,0" Visibility="Collapsed"/>
 
-            <Button Content="Mark manually" Style="{StaticResource LinkButton}"
-                    HorizontalAlignment="Center" Margin="0,10,0,0" Click="Manual_Click"/>
-
             <Border Height="1" Background="{DynamicResource Line}" Margin="0,14,0,10"/>
             <TextBlock Text="Closing this reminder does not mark the prayer as missed. It stays unrecorded until you update it."
                        Style="{StaticResource Caption}" TextWrapping="Wrap" HorizontalAlignment="Center"

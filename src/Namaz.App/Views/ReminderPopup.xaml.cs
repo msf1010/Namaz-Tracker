@@ -211,8 +211,6 @@ public partial class ReminderPopup : Window
 
     private void PrayedDhuhr_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.Prayed);
 
-    private void Manual_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.MarkManually);
-
     private void Close_Click(object sender, RoutedEventArgs e) => Choose(ReminderAction.Dismiss);
 
     private void Root_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
