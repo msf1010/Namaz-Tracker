@@ -80,19 +80,77 @@ public partial class SettingsView : UserControl, IPageView
 
     public void Refresh() => RefreshDynamic();
 
+    private bool _syncingTabs;
+
+    private FrameworkElement SectionFor(string section) => section switch
+    {
+        "location" => LocationSection,
+        "calculation" => CalculationSection,
+        "reminders" => RemindersSection,
+        "data" => DataSection,
+        "about" => AboutSection,
+        _ => GeneralSection
+    };
+
     public void ScrollToSection(string section)
     {
-        var target = section switch
+        var target = SectionFor(section);
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
         {
-            "location" => (FrameworkElement)LocationSection,
-            "calculation" => CalculationSection,
-            "reminders" => RemindersSection,
-            "data" => DataSection,
-            "about" => AboutSection,
-            _ => GeneralSection
-        };
+            if (target is null || !target.IsLoaded)
+            {
+                return;
+            }
 
-        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => target.BringIntoView()));
+            // Put the section's top edge at the top of the page.
+            var top = target.TransformToAncestor(RootPanel).Transform(new Point(0, 0)).Y;
+            SettingsScroller.ScrollToVerticalOffset(top);
+        }));
+    }
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        // Ignore the tab changes made by following the scroll position.
+        if (_ready && !_syncingTabs && sender is RadioButton { Tag: string section })
+        {
+            ScrollToSection(section);
+        }
+    }
+
+    /// <summary>Highlights the tab of the section currently at the top of the page.</summary>
+    private void SettingsScroller_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (!_ready || e.VerticalChange == 0)
+        {
+            return;
+        }
+
+        var offset = SettingsScroller.VerticalOffset + 24;
+        var atBottom = SettingsScroller.VerticalOffset >= SettingsScroller.ScrollableHeight - 2;
+        string current = "general";
+        foreach (var tab in SettingsTabs.Children.OfType<RadioButton>())
+        {
+            var key = (string)tab.Tag;
+            var top = SectionFor(key).TransformToAncestor(RootPanel).Transform(new Point(0, 0)).Y;
+            if (top <= offset)
+            {
+                current = key;
+            }
+        }
+
+        // The last sections are shorter than the page, so reaching the bottom selects the last tab.
+        if (atBottom && SettingsScroller.ScrollableHeight > 0)
+        {
+            current = "about";
+        }
+
+        var match = SettingsTabs.Children.OfType<RadioButton>().First(tab => (string)tab.Tag == current);
+        if (match.IsChecked != true)
+        {
+            _syncingTabs = true;
+            match.IsChecked = true;
+            _syncingTabs = false;
+        }
     }
 
     // ---------- Loading ----------
@@ -157,6 +215,8 @@ public partial class SettingsView : UserControl, IPageView
         PersistentToggle.IsChecked = settings.PersistentPopup;
         TopmostToggle.IsChecked = settings.AlwaysOnTop;
         AllowDismissToggle.IsChecked = settings.AllowDismiss;
+        ShowHadithToggle.IsChecked = settings.ShowHadith;
+        BuildHadithList(settings.DisabledHadith);
         RemindAfterDismissToggle.IsChecked = settings.RemindAfterDismiss;
 
         SoundEnabledToggle.IsChecked = settings.SoundEnabled;
@@ -411,6 +471,11 @@ public partial class SettingsView : UserControl, IPageView
         settings.PersistentPopup = PersistentToggle.IsChecked == true;
         settings.AlwaysOnTop = TopmostToggle.IsChecked == true;
         settings.AllowDismiss = AllowDismissToggle.IsChecked == true;
+        settings.ShowHadith = ShowHadithToggle.IsChecked == true;
+        settings.DisabledHadith = HadithListStack.Children.OfType<CheckBox>()
+            .Where(box => box.IsChecked != true)
+            .Select(box => (string)box.Tag)
+            .ToList();
         settings.RemindAfterDismiss = RemindAfterDismissToggle.IsChecked == true;
 
         settings.SoundEnabled = SoundEnabledToggle.IsChecked == true;
@@ -424,8 +489,70 @@ public partial class SettingsView : UserControl, IPageView
 
     // ---------- Dirty state ----------
 
+    // ---------- Hadith list ----------
+
+    private void BuildHadithList(IReadOnlyCollection<string> disabled)
+    {
+        HadithListStack.Children.Clear();
+        foreach (var (group, hadith) in HadithLibrary.Catalog)
+        {
+            var text = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            text.Inlines.Add(new System.Windows.Documents.Run(group.ToUpperInvariant() + "  ")
+            {
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (System.Windows.Media.Brush)FindResource("Accent")
+            });
+            text.Inlines.Add(new System.Windows.Documents.Run(hadith.Text));
+            text.Inlines.Add(new System.Windows.Documents.Run("  — " + hadith.Source
+                + (hadith.Grade is null ? string.Empty : " · " + hadith.Grade))
+            {
+                FontSize = 11.5,
+                Foreground = (System.Windows.Media.Brush)FindResource("TextTertiary")
+            });
+
+            var box = new CheckBox
+            {
+                Content = text,
+                Tag = hadith.Source,
+                IsChecked = !disabled.Contains(hadith.Source),
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            box.Checked += Control_Changed;
+            box.Unchecked += Control_Changed;
+            HadithListStack.Children.Add(box);
+        }
+
+        UpdateHadithButton();
+    }
+
+    private void UpdateHadithButton()
+    {
+        var boxes = HadithListStack.Children.OfType<CheckBox>().ToList();
+        var shown = boxes.Count(box => box.IsChecked == true);
+        HadithListButton.Content = $"Choose ahadees ({shown} of {boxes.Count} shown)";
+    }
+
+    private void HadithList_Click(object sender, RoutedEventArgs e)
+        => HadithListPanel.Visibility = HadithListPanel.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
+    private void HadithAll_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var box in HadithListStack.Children.OfType<CheckBox>())
+        {
+            box.IsChecked = true;
+        }
+    }
+
     private void Control_Changed(object sender, RoutedEventArgs e)
     {
+        if (!_loading)
+        {
+            UpdateHadithButton();
+        }
+
         if (_loading)
         {
             return;

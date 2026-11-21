@@ -148,6 +148,21 @@ public class StatisticsTests
     }
 
     [Fact]
+    public void QazaToday_BreaksCurrentStreakImmediately()
+    {
+        var today = new DateOnly(2026, 11, 10);
+        var builder = new Builder()
+            .Day(today.AddDays(-2))
+            .Day(today.AddDays(-1))
+            .Day(today, PrayerStatus.Prayed, PrayerStatus.Qaza, PrayerStatus.Unknown, PrayerStatus.Unknown, PrayerStatus.Unknown);
+
+        var stats = PrayerStatistics.Calculate(builder.Items, new StatisticsFilter(today.AddDays(-2), today), today);
+
+        Assert.Equal(0, stats.CurrentStreak);
+        Assert.Equal(2, stats.LongestStreak);
+    }
+
+    [Fact]
     public void PrayerFilter_LimitsCounts()
     {
         var today = new DateOnly(2026, 11, 10);

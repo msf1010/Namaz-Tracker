@@ -57,6 +57,19 @@ public partial class ReminderPopup : Window
             PrayedDhuhrButton.Visibility = Visibility.Visible;
         }
 
+        if (settings.ShowHadith)
+        {
+            // Fridays' Dhuhr slot is Jumuah, so it gets the Jumuah ahadith.
+            var hadith = HadithLibrary.Pick(occurrence.Prayer, AppServices.IsFridayDhuhr(occurrence),
+                settings.DisabledHadith);
+            if (hadith is not null)
+            {
+                HadithText.Text = "“" + hadith.Text + "”";
+                HadithSource.Text = "— " + hadith.Source + (hadith.Grade is null ? string.Empty : " · " + hadith.Grade);
+                HadithCard.Visibility = Visibility.Visible;
+            }
+        }
+
         _clockOffset = now - DateTimeOffset.UtcNow;
         UpdateLateText();
         _lateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };

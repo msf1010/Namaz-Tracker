@@ -24,6 +24,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -48,8 +49,27 @@
             </StackPanel>
         </Grid>
 
-        <ScrollViewer x:Name="SettingsScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
+        <!-- Tabs: jump to a section; the active one follows the scroll position. -->
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceMuted}" CornerRadius="9" Padding="3"
+                HorizontalAlignment="Left" Margin="0,0,0,16">
+            <StackPanel x:Name="SettingsTabs" Orientation="Horizontal">
+                <RadioButton x:Name="TabGeneral" Content="General" Tag="general" GroupName="SettingsTabs"
+                             Style="{StaticResource Segment}" IsChecked="True" Checked="Tab_Checked"/>
+                <RadioButton Content="Location" Tag="location" GroupName="SettingsTabs"
+                             Style="{StaticResource Segment}" Checked="Tab_Checked"/>
+                <RadioButton Content="Calculation" Tag="calculation" GroupName="SettingsTabs"
+                             Style="{StaticResource Segment}" Checked="Tab_Checked"/>
+                <RadioButton Content="Reminders" Tag="reminders" GroupName="SettingsTabs"
+                             Style="{StaticResource Segment}" Checked="Tab_Checked"/>
+                <RadioButton Content="Data" Tag="data" GroupName="SettingsTabs"
+                             Style="{StaticResource Segment}" Checked="Tab_Checked"/>
+                <RadioButton Content="About" Tag="about" GroupName="SettingsTabs"
+                             Style="{StaticResource Segment}" Checked="Tab_Checked"/>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer x:Name="SettingsScroller" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" ScrollChanged="SettingsScroller_ScrollChanged">
             <StackPanel x:Name="RootPanel" Margin="0,0,0,30">
 
                 <!-- General -->
@@ -594,6 +614,39 @@
                                           Style="{StaticResource Switch}" VerticalAlignment="Center"
                                           Checked="Control_Changed" Unchecked="Control_Changed"/>
                         </Grid>
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Show a hadith" Style="{StaticResource SettingName}"/>
+                                <TextBlock Text="Show a short authentic hadith about that prayer in each reminder, with its source."
+                                           Style="{StaticResource SettingDesc}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton x:Name="ShowHadithToggle" Grid.Column="1"
+                                          Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                          Checked="Control_Changed" Unchecked="Control_Changed"/>
+                        </Grid>
+                        <StackPanel Margin="0,0,0,6">
+                            <Button x:Name="HadithListButton" Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Left" Click="HadithList_Click"/>
+                            <Border x:Name="HadithListPanel" Style="{StaticResource SunkenCard}" Margin="0,8,0,0"
+                                    Visibility="Collapsed">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button Content="Show all" Style="{StaticResource LinkButton}"
+                                                Click="HadithAll_Click"/>
+                                        <TextBlock Text="Untick any hadith you do not want to see. It will not appear in reminders."
+                                                   Style="{StaticResource Caption}" Margin="12,0,0,0"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto">
+                                        <StackPanel x:Name="HadithListStack"/>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                         <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

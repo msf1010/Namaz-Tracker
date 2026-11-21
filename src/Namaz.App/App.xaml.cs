@@ -22,10 +22,10 @@ public partial class App : Application
     private ReminderPopup? _popup;
     private long? _popupOccurrenceId;
     private bool _pausedState;
-    private bool _crashDialogShown;
     private bool _wakeQueued;
     private bool _whatsNewPending;
     private bool _existingUser;
+    private bool _sessionEnding;
 
     public bool IsExiting { get; private set; }
 
@@ -33,6 +33,13 @@ public partial class App : Application
     {
         base.OnStartup(e);
         RegisterExceptionHandling();
+
+        // Windows logoff/shutdown is a normal end of the session, not something to "recover" from.
+        SessionEnding += (_, args) =>
+        {
+            _sessionEnding = true;
+            Logger.Info($"Windows is ending the session ({args.ReasonSessionEnding}).");
+        };
 
         // Launched by the auto-restart task: act only if the last session died, and stay hidden.
         var keepAlive = e.Args.Any(arg =>
@@ -124,7 +131,7 @@ public partial class App : Application
             Logger.Info("Onboarding closed. Completed=" + _services.Settings.OnboardingCompleted);
             if (!_services.Settings.OnboardingCompleted)
             {
-                ExitApp();
+                ExitApp("onboarding was not completed", deliberate: true);
                 return;
             }
         }
@@ -136,11 +143,14 @@ public partial class App : Application
         {
             if (!IsExiting)
             {
-                ExitApp();
+                // Not the tray's Exit: the window was closed for us (for example by Windows or
+                // another program), so the auto-restart task may bring Namaz back.
+                ExitApp("the main window was closed");
             }
         };
 
-        _tray = new TrayService(_services, ShowShell, OpenSettingsFromTray, ExitApp);
+        _tray = new TrayService(_services, ShowShell, OpenSettingsFromTray,
+            () => ExitApp("Exit was chosen in the tray menu", deliberate: true));
 
         var launchedAtSignIn = e.Args.Any(arg =>
             string.Equals(arg, "--startup", StringComparison.OrdinalIgnoreCase));
@@ -557,27 +567,14 @@ public partial class App : Application
         e.Handled = true;
 
         // The reminder host runs independently of the shell, so keeping the process alive is
-        // safer than letting a page bug take reminders down with it.
-        if (_crashDialogShown || _services is null || !_services.Settings.OnboardingCompleted)
-        {
-            return;
-        }
-
-        _crashDialogShown = true;
-        try
-        {
-            MessageDialog.Show(null, "Something went wrong",
-                "Namaz recovered from an unexpected error and your reminders are still running. " +
-                "Details were written to " + AppPaths.LogDirectory + "\n\n" + e.Exception.Message,
-                "Continue");
-        }
-        catch
-        {
-            // The dialog itself must never be allowed to fail the process.
-        }
+        // safer than letting a page bug take reminders down with it. The error is only logged:
+        // an alarming popup helps nobody while reminders keep working.
     }
 
-    private void ExitApp()
+    /// <param name="reason">Written to the log so an unexpected exit can be explained later.</param>
+    /// <param name="deliberate">True only when the user chose to quit. Anything else leaves the
+    /// session marked as not cleanly ended, so the auto-restart task restarts Namaz.</param>
+    private void ExitApp(string reason, bool deliberate = false)
     {
         if (IsExiting)
         {
@@ -585,6 +582,7 @@ public partial class App : Application
         }
 
         IsExiting = true;
+        Logger.Info($"Namaz is exiting: {reason}.");
 
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.TimeChanged -= OnTimeChanged;
@@ -626,7 +624,11 @@ public partial class App : Application
 
         try
         {
-            _services?.State.SetString("clean_exit", "1");
+            // A Windows logoff or shutdown also counts as a normal end.
+            if (deliberate || _sessionEnding)
+            {
+                _services?.State.SetString("clean_exit", "1");
+            }
         }
         catch
         {

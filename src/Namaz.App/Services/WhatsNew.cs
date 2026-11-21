@@ -15,6 +15,13 @@ public static class WhatsNew
     // Keep each note to one short line, written for the person using the app.
     private static readonly Dictionary<string, string[]> Notes = new()
     {
+        ["1.1.3"] = new[]
+        {
+            "Reminders now show a short authentic hadith about that prayer, with its source (Bukhari, Muslim and so on). Jumuah gets its own on Fridays. You can turn this off, or untick any hadith you do not want, in Settings → Reminders.",
+            "A Qaza or missed prayer now ends your current streak straight away, instead of when the day is over.",
+            "Auto-restart is more reliable: Namaz comes back in the tray if it was closed by something other than you. Choosing Exit in the tray menu is still respected.",
+            "Settings has tabs at the top, so you can jump straight to General, Location, Calculation, Reminders, Data or About."
+        },
         ["1.1.2"] = new[]
         {
             "Auto-restart: if Namaz ever stops unexpectedly, it now restarts itself in the tray so you do not miss reminders. You can turn this off in Settings → General.",

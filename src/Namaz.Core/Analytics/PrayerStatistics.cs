@@ -114,7 +114,7 @@ public sealed class PrayerStatistics
     }
 
     /// <summary>A streak day is a day with all five obligatory prayers recorded as Prayed.
-    /// An in-progress today does not break the current streak.</summary>
+    /// An in-progress today does not break the current streak, but a Qaza or missed prayer does.</summary>
     private static (int Current, int Longest) CalculateDayStreaks(
         IReadOnlyList<DayStatistics> days,
         DateOnly today)
@@ -129,6 +129,14 @@ public sealed class PrayerStatistics
             run = previous is { } prev && date == prev.AddDays(1) ? run + 1 : 1;
             longest = Math.Max(longest, run);
             previous = date;
+        }
+
+        // A Qaza or missed prayer means that day can no longer be complete, so the streak ends
+        // now rather than when the day is over. A merely unanswered prayer does not.
+        var todayStats = days.FirstOrDefault(d => d.Date == today);
+        if (todayStats is not null && (todayStats.Qaza > 0 || todayStats.Missed > 0))
+        {
+            return (0, longest);
         }
 
         var cursor = completeDates.Contains(today) ? today : today.AddDays(-1);

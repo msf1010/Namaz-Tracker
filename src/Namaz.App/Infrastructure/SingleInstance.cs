@@ -55,19 +55,28 @@ public sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        _registration?.Unregister(null);
-        _signal?.Dispose();
-        if (_mutex is not null)
+        // Safe to call more than once: a watchdog launch that has nothing to do disposes early
+        // and the application shutdown path disposes again.
+        var registration = _registration;
+        var signal = _signal;
+        var mutex = _mutex;
+        _registration = null;
+        _signal = null;
+        _mutex = null;
+
+        registration?.Unregister(null);
+        signal?.Dispose();
+        if (mutex is not null)
         {
             try
             {
-                _mutex.ReleaseMutex();
+                mutex.ReleaseMutex();
             }
-            catch (ApplicationException)
+            catch (Exception ex) when (ex is ApplicationException or ObjectDisposedException)
             {
             }
 
-            _mutex.Dispose();
+            mutex.Dispose();
         }
     }
 }

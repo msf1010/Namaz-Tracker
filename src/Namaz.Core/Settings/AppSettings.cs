@@ -67,6 +67,12 @@ public sealed class AppSettings
     public bool PersistentPopup { get; set; } = true;
     public bool AlwaysOnTop { get; set; } = true;
     public bool AllowDismiss { get; set; } = true;
+
+    // Show a short authentic hadith about the prayer in each reminder.
+    public bool ShowHadith { get; set; } = true;
+
+    // Ids (their sources) of ahadith the user switched off in Settings.
+    public List<string> DisabledHadith { get; set; } = new();
     public bool RemindAfterDismiss { get; set; } = true;
     public int PopupDurationSeconds { get; set; }
     public PopupPosition PopupPosition { get; set; } = PopupPosition.Center;
@@ -152,6 +158,7 @@ public sealed class AppSettings
     public AppSettings Clone()
     {
         var clone = (AppSettings)MemberwiseClone();
+        clone.DisabledHadith = new List<string>(DisabledHadith ?? new List<string>());
         clone.PrayerRemindersEnabled = PrayerRemindersEnabled is { Length: 5 }
             ? (bool[])PrayerRemindersEnabled.Clone()
             : new[] { true, true, true, true, true };
@@ -188,6 +195,9 @@ public sealed class AppSettings
             CalculationMethodId = CalculationMethodCatalog.DefaultId;
         }
 
+        DisabledHadith = DisabledHadith is null
+            ? new List<string>()
+            : DisabledHadith.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         SidebarWidth = double.IsFinite(SidebarWidth)
             ? Math.Clamp(SidebarWidth, MinSidebarWidth, MaxSidebarWidth)
             : DefaultSidebarWidth;
