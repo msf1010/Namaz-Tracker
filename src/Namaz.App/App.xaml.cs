@@ -24,6 +24,8 @@ public partial class App : Application
     private bool _pausedState;
     private bool _crashDialogShown;
     private bool _wakeQueued;
+    private bool _whatsNewPending;
+    private bool _existingUser;
 
     public bool IsExiting { get; private set; }
 
@@ -112,6 +114,8 @@ public partial class App : Application
         _pausedState = IsPaused;
 
         var onboardingCompleted = _services.Settings.OnboardingCompleted;
+        _existingUser = onboardingCompleted;
+        _whatsNewPending = true;
         if (!onboardingCompleted)
         {
             Logger.Info("Showing onboarding.");
@@ -146,6 +150,7 @@ public partial class App : Application
         if (!startHidden)
         {
             _shell.ShowWindow();
+            TryShowWhatsNew();
         }
         else
         {
@@ -263,6 +268,26 @@ public partial class App : Application
         }
 
         _shell.ShowWindow();
+        TryShowWhatsNew();
+    }
+
+    /// <summary>Shows the update note the first time the window is actually visible, so a copy
+    /// that starts hidden in the tray shows it the first time you open it.</summary>
+    private void TryShowWhatsNew()
+    {
+        if (!_whatsNewPending || _services is null || _shell is not { IsVisible: true } || IsExiting)
+        {
+            return;
+        }
+
+        _whatsNewPending = false;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_services is not null && _shell is not null && !IsExiting)
+            {
+                WhatsNew.ShowIfNew(_services, _shell, _existingUser);
+            }
+        }), DispatcherPriority.Background);
     }
 
     private void OpenSettingsFromTray()
