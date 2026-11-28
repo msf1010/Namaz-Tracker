@@ -196,6 +196,7 @@ public partial class ShellWindow : Window
     {
         var next = _services.Schedule.NextPrayer;
         _current = _services.Schedule.CurrentUnrecordedPrayer();
+        NextPrayerProgress.SetResourceReference(Control.ForegroundProperty, _current is null ? "Accent" : "Danger");
 
         if (_current is not null)
         {
@@ -261,22 +262,20 @@ public partial class ShellWindow : Window
             return;
         }
 
-        var remaining = next.Time - _services.Now;
+        var now = _services.Now;
+        var remaining = next.Time - now;
         NextPrayerCountdown.Text = remaining <= TimeSpan.Zero
             ? "Now"
             : $"in {PrayerScheduleService.FormatCountdown(remaining)}";
 
-        var today = _services.Schedule.Today;
-        if (today is null)
-        {
-            return;
-        }
-
-        var previous = today.Obligatory
-            .Where(p => p.Time < next.Time)
-            .OrderByDescending(p => p.Time)
-            .Select(p => (DateTimeOffset?)p.Time)
-            .FirstOrDefault();
+        // Fajr's interval starts at the preceding Isha, including after midnight.
+        var previous = next.Prayer == Prayer.Fajr
+            ? _services.Schedule.Calculate(next.Date.AddDays(-1))?.Isha
+            : _services.Schedule.Calculate(next.Date)?.Obligatory
+                .Where(p => p.Time < next.Time)
+                .OrderByDescending(p => p.Time)
+                .Select(p => (DateTimeOffset?)p.Time)
+                .FirstOrDefault();
 
         if (previous is null || next.Time <= previous.Value)
         {
@@ -285,7 +284,7 @@ public partial class ShellWindow : Window
         }
 
         var span = (next.Time - previous.Value).TotalSeconds;
-        var elapsed = (_services.Now - previous.Value).TotalSeconds;
+        var elapsed = (now - previous.Value).TotalSeconds;
         NextPrayerProgress.Value = Math.Clamp(elapsed / span, 0, 1);
     }
 
