@@ -44,7 +44,8 @@ public sealed class BackupService
         using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder
                {
                    DataSource = target,
-                   Mode = SqliteOpenMode.ReadWriteCreate
+                   Mode = SqliteOpenMode.ReadWriteCreate,
+                   Pooling = false
                }.ToString()))
         {
             destination.Open();

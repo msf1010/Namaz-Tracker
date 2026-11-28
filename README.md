@@ -399,6 +399,10 @@ dotnet test Namaz.sln -c Release
 
 ## Packaging and install
 
+Download the Windows setup from [Namaz Releases](https://github.com/msf1010/Namaz-Releases/releases/latest).
+Copies installed with this setup check for updates at launch and apply downloaded updates after Namaz exits.
+The release notes link to the matching source tag.
+
 `tools/install.ps1` builds a self-contained `win-x64` publish, installs it per user and
 recreates shortcuts:
 

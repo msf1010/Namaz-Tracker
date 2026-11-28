@@ -1,0 +1,58 @@
+name: Windows build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test Namaz.sln -c Release
+      - run: dotnet build src/Namaz.App/Namaz.App.csproj -c Release
+      - name: Package Windows release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = $props.Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag must match Directory.Build.props.' }
+          dotnet tool install -g vpk --version 1.2.161
+          if ($LASTEXITCODE -ne 0) { throw 'Velopack installation failed.' }
+          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
+          ./tools/make-installer.ps1
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: Namaz-Windows
+          path: releases/*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag' && vars.NAMAZ_AUTO_PUBLISH == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Namaz-Windows
+          path: releases
+      - name: Publish the update feed
+        env:
+          GH_TOKEN: ${{ secrets.NAMAZ_RELEASE_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" releases/* \
+            --repo msf1010/Namaz-Releases \
+            --title "Namaz ${GITHUB_REF_NAME#v}" \
+            --notes "Windows installer and automatic update packages. [Source for this release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA)." \
+            --latest
