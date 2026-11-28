@@ -289,6 +289,8 @@ public partial class ShellWindow : Window
         NextPrayerProgress.Value = Math.Clamp(elapsed / span, 0, 1);
     }
 
+    private void Restart_Click(object sender, RoutedEventArgs e) => ((App)Application.Current).Restart();
+
     private void Minimize_Click(object sender, RoutedEventArgs e)
     {
         if (!_services.Settings.CloseToTray)

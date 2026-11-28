@@ -13,6 +13,8 @@ public partial class DashboardView : UserControl, IPageView
 {
     private readonly AppServices _services;
     private readonly ShellWindow _shell;
+    private DateTimeOffset? _prayerCountdownEndsAt;
+    private bool _showingCurrentPrayer;
 
     public DashboardView(AppServices services, ShellWindow shell)
     {
@@ -26,20 +28,46 @@ public partial class DashboardView : UserControl, IPageView
 
     private void OnThemeApplied(object? sender, EventArgs e) => Refresh();
 
-    /// <summary>Refreshes only the next-prayer countdown so it ticks like the sidebar
-    /// instead of waiting for the next state change.</summary>
     public void UpdateCountdown()
     {
-        var next = _services.Schedule.NextPrayer;
-        if (next is null)
+        var now = _services.Now;
+        if (_prayerCountdownEndsAt <= now)
+        {
+            RefreshPrayerCard();
+        }
+
+        if (_prayerCountdownEndsAt is not { } endsAt)
         {
             return;
         }
 
-        var remaining = next.Time - _services.Now;
-        NextCountdown.Text = remaining <= TimeSpan.Zero
-            ? "The time has arrived"
-            : $"in {PrayerScheduleService.FormatCountdown(remaining)}";
+        var countdown = PrayerScheduleService.FormatCountdown(endsAt - now);
+        NextCountdown.Text = _showingCurrentPrayer ? $"{countdown} left to pray" : $"in {countdown}";
+    }
+
+    private void RefreshPrayerCard()
+    {
+        var current = _services.Schedule.CurrentUnrecordedPrayer();
+        var next = current is null ? _services.Schedule.NextPrayer : null;
+        _showingCurrentPrayer = current is not null;
+        _prayerCountdownEndsAt = current?.EndsAt ?? next?.Time;
+
+        if (current is null && next is null)
+        {
+            return;
+        }
+
+        var prayer = current?.Occurrence.Prayer ?? next!.Prayer;
+        var date = current?.Occurrence.LocalDate ?? next!.Date;
+        var scheduled = current?.Occurrence.Scheduled ?? next!.Time;
+        var isTomorrow = next?.IsTomorrow == true;
+        NextCaption.Text = _showingCurrentPrayer ? "CURRENT PRAYER"
+            : isTomorrow ? "NEXT PRAYER · TOMORROW" : "NEXT PRAYER";
+        NextName.Text = _services.PrayerLabel(prayer, date);
+        NextArabic.Text = _services.PrayerArabicLabel(prayer, date);
+        NextTime.Text = PrayerScheduleService.FormatTime(scheduled, _services.Settings.ClockFormat);
+        NextDetail.Text = _showingCurrentPrayer ? "Not yet prayed" : $"{scheduled:dddd} at {NextTime.Text}";
+        TomorrowPill.Visibility = isTomorrow ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void Refresh()
@@ -61,22 +89,14 @@ public partial class DashboardView : UserControl, IPageView
 
         if (!hasLocation)
         {
+            _prayerCountdownEndsAt = null;
             AttentionCard.Visibility = Visibility.Collapsed;
             return;
         }
 
         var records = _services.Schedule.GetDay(today);
-        var next = _services.Schedule.NextPrayer;
-        if (next is not null)
-        {
-            NextCaption.Text = next.IsTomorrow ? "NEXT PRAYER · TOMORROW" : "NEXT PRAYER";
-            NextName.Text = _services.PrayerLabel(next.Prayer, next.Date);
-            NextArabic.Text = _services.PrayerArabicLabel(next.Prayer, next.Date);
-            NextTime.Text = PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat);
-            UpdateCountdown();
-            NextDetail.Text = $"{next.Time:dddd} at {PrayerScheduleService.FormatTime(next.Time, _services.Settings.ClockFormat)}";
-            TomorrowPill.Visibility = next.IsTomorrow ? Visibility.Visible : Visibility.Collapsed;
-        }
+        RefreshPrayerCard();
+        UpdateCountdown();
 
         SunriseText.Text = PrayerScheduleService.FormatTime(times!.Sunrise, _services.Settings.ClockFormat);
 

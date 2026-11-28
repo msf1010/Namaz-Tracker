@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -571,10 +572,27 @@ public partial class App : Application
         // an alarming popup helps nobody while reminders keep working.
     }
 
+    internal void Restart()
+    {
+        if (IsExiting)
+        {
+            return;
+        }
+
+        if (Environment.ProcessPath is not { } executable)
+        {
+            MessageDialog.Show(_shell, "Namaz could not restart", "The application path is unavailable.", "OK");
+            return;
+        }
+
+        ExitApp("Restart was chosen in the title bar", deliberate: true, restartExecutable: executable);
+    }
+
     /// <param name="reason">Written to the log so an unexpected exit can be explained later.</param>
     /// <param name="deliberate">True only when the user chose to quit. Anything else leaves the
     /// session marked as not cleanly ended, so the auto-restart task restarts Namaz.</param>
-    private void ExitApp(string reason, bool deliberate = false)
+    /// <param name="restartExecutable">Executable to launch after releasing the single-instance mutex.</param>
+    private void ExitApp(string reason, bool deliberate = false, string? restartExecutable = null)
     {
         if (IsExiting)
         {
@@ -641,6 +659,22 @@ public partial class App : Application
         _instance = null;
 
         Logger.Info("Namaz exited.");
+        if (restartExecutable is not null)
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo(restartExecutable)
+                {
+                    WorkingDirectory = AppContext.BaseDirectory
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Namaz could not restart", ex);
+                MessageDialog.Show(null, "Namaz could not restart", "Open Namaz again from the Start menu.", "OK");
+            }
+        }
+
         Shutdown(0);
     }
 

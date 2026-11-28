@@ -59,6 +59,10 @@
             </StackPanel>
 
             <StackPanel Grid.Column="3" Orientation="Horizontal">
+                <Button x:Name="RestartButton" Style="{StaticResource TitleBarButton}" Width="36"
+                        AutomationProperties.Name="Restart Namaz" Click="Restart_Click" ToolTip="Restart Namaz">
+                    <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"/>
+                </Button>
                 <Button x:Name="MinimizeButton" Style="{StaticResource TitleBarButton}"
                         AutomationProperties.Name="Minimize" Click="Minimize_Click" ToolTip="Minimize">
                     <TextBlock Text="&#xE921;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/>
