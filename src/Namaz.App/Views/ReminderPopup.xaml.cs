@@ -201,7 +201,7 @@ public partial class ReminderPopup : Window
         ActionChosen?.Invoke(this, action);
         if (IsPrayerConfirmed)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(1250));
+            await Task.Delay(TimeSpan.FromMilliseconds(2750));
         }
 
         if (IsVisible)

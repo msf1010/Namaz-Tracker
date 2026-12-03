@@ -112,8 +112,8 @@
         <Border x:Name="PrayedConfirmation" Background="{DynamicResource SuccessSoft}"
                 CornerRadius="17" Visibility="Collapsed">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="الحمد لله" Language="ar" FlowDirection="RightToLeft"
-                           FontSize="46" FontWeight="SemiBold" TextAlignment="Center"
+                <TextBlock Text="اَلْحَمْدُ لِلّٰهِ" Language="ur-PK" FlowDirection="RightToLeft"
+                           FontFamily="Urdu Typesetting, Segoe UI" FontSize="46" TextAlignment="Center"
                            Foreground="{DynamicResource Success}"/>
                 <TextBlock Text="Prayer recorded" Style="{StaticResource Muted}"
                            Margin="0,8,0,0" TextAlignment="Center"/>
