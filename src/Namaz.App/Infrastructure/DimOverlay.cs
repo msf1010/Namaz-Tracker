@@ -18,6 +18,8 @@ public sealed class DimOverlay : Window
     private const double ShieldOpacity = 0.01;
     private const int WsExToolWindow = 0x80;
     private const int WsExNoActivate = 0x08000000;
+    private const int WmMouseActivate = 0x0021;
+    private const int MaNoActivateAndEat = 4;
     private const int SwpNoSize = 0x0001;
     private const int SwpNoMove = 0x0002;
     private const int SwpNoActivate = 0x0010;
@@ -56,6 +58,8 @@ public sealed class DimOverlay : Window
                 overlay.Show();
                 if (monitor.DeviceName == screen.DeviceName)
                 {
+                    // An owned window stays above its owner even if Windows raises the veil.
+                    popup.Owner = overlay;
                     overlay.BeginAnimation(OpacityProperty,
                         new DoubleAnimation(ShieldOpacity, DimOpacity, TimeSpan.FromMilliseconds(220)));
                 }
@@ -72,6 +76,11 @@ public sealed class DimOverlay : Window
         }
         catch (Exception ex)
         {
+            if (popup.Owner is DimOverlay)
+            {
+                popup.Owner = null;
+            }
+
             overlays.ForEach(overlay => overlay.Close());
             Logger.Warn($"Could not show dim overlay: {ex.Message}");
         }
@@ -80,12 +89,25 @@ public sealed class DimOverlay : Window
     private void Configure(Forms.Screen screen)
     {
         var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(HandleMouseActivate);
         var style = GetWindowLong(handle, GwlExStyle);
         SetWindowLong(handle, GwlExStyle, style | WsExToolWindow | WsExNoActivate);
 
         var bounds = screen.Bounds;
         SetWindowPos(handle, IntPtr.Zero, bounds.Left, bounds.Top, bounds.Width, bounds.Height,
             SwpNoActivate);
+    }
+
+    private static IntPtr HandleMouseActivate(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam,
+        ref bool handled)
+    {
+        if (message == WmMouseActivate)
+        {
+            handled = true;
+            return new IntPtr(MaNoActivateAndEat);
+        }
+
+        return IntPtr.Zero;
     }
 
     [DllImport("user32.dll")]
