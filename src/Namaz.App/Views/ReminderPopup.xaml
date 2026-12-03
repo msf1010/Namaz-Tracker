@@ -8,7 +8,7 @@
 
     <Border x:Name="PopupCard" Background="{DynamicResource Surface}" CornerRadius="18"
             BorderBrush="{DynamicResource Line}" BorderThickness="1"
-            Padding="24" Margin="20" RenderTransformOrigin="0.5,0.5"
+            Margin="20" RenderTransformOrigin="0.5,0.5"
             MouseLeftButtonDown="Root_MouseLeftButtonDown">
         <Border.RenderTransform>
             <ScaleTransform x:Name="CardScale"/>
@@ -17,7 +17,8 @@
             <DropShadowEffect BlurRadius="32" ShadowDepth="6" Opacity="0.32" Color="#000000"/>
         </Border.Effect>
 
-        <StackPanel>
+        <Grid>
+        <StackPanel x:Name="ReminderContent" Margin="24">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -108,5 +109,16 @@
                        Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center"
                        Margin="0,4,0,0" Visibility="Collapsed"/>
         </StackPanel>
+        <Border x:Name="PrayedConfirmation" Background="{DynamicResource SuccessSoft}"
+                CornerRadius="17" Visibility="Collapsed">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="الحمد لله" Language="ar" FlowDirection="RightToLeft"
+                           FontSize="46" FontWeight="SemiBold" TextAlignment="Center"
+                           Foreground="{DynamicResource Success}"/>
+                <TextBlock Text="Prayer recorded" Style="{StaticResource Muted}"
+                           Margin="0,8,0,0" TextAlignment="Center"/>
+            </StackPanel>
+        </Border>
+        </Grid>
     </Border>
 </Window>

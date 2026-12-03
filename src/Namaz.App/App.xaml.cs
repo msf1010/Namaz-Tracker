@@ -200,7 +200,13 @@ public partial class App : Application
 
         _services.SettingsSaved += OnSettingsSaved;
         _services.ReminderDue += (_, args) => PresentReminder(args);
-        _services.ReminderWithdrawn += (_, id) => CloseReminderIfShowing(id);
+        _services.ReminderWithdrawn += (_, id) =>
+        {
+            if (_popup is not { IsPrayerConfirmed: true })
+            {
+                CloseReminderIfShowing(id);
+            }
+        };
         _services.LocationChanged += (_, _) => _tray?.UpdateStatus(forceIcon: true);
     }
 

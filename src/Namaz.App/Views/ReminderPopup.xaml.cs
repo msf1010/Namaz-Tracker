@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Namaz.App.Infrastructure;
@@ -178,7 +179,7 @@ public partial class ReminderPopup : Window
         Choose(ReminderAction.Dismiss);
     }
 
-    private void Choose(ReminderAction action)
+    private async void Choose(ReminderAction action)
     {
         if (_completing)
         {
@@ -188,9 +189,28 @@ public partial class ReminderPopup : Window
         _completing = true;
         Result = action;
         _autoCloseTimer?.Stop();
+        if (IsPrayerConfirmed)
+        {
+            _lateTimer?.Stop();
+            ReminderContent.Visibility = Visibility.Hidden;
+            PrayedConfirmation.Visibility = Visibility.Visible;
+            PopupCard.SetResourceReference(Border.BorderBrushProperty, "Success");
+            WindowMotion.FadeIn(PrayedConfirmation, 0, 240);
+        }
+
         ActionChosen?.Invoke(this, action);
-        WindowMotion.Exit(this, CardScale, Close);
+        if (IsPrayerConfirmed)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1250));
+        }
+
+        if (IsVisible)
+        {
+            WindowMotion.Exit(this, CardScale, Close);
+        }
     }
+
+    internal bool IsPrayerConfirmed => Result is ReminderAction.Prayed or ReminderAction.PrayedJumuah;
 
     private void ConfigureHoldHints(AppSettings settings)
     {
