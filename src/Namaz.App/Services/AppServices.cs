@@ -68,6 +68,7 @@ public sealed class AppServices : IDisposable
         Settings = SettingsRepository.Load();
         Location = ResolveActiveLocation()?.Location;
         Schedule = new PrayerScheduleService(Occurrences, Settings, Location, _clock);
+        Schedule.ApplyScheduleChange();
         Schedule.Changed += (_, _) => RaiseStateChanged();
 
         Reminders = new ReminderHost(Occurrences, Schedule, State, () => Settings,
@@ -143,12 +144,7 @@ public sealed class AppServices : IDisposable
             || previous.MaghribAdjustmentMinutes != settings.MaghribAdjustmentMinutes
             || previous.IshaAdjustmentMinutes != settings.IshaAdjustmentMinutes;
 
-        if (applySchedule && scheduleRelevant)
-        {
-            Schedule.ApplyScheduleChange();
-        }
-
-        Schedule.Update(settings, Location);
+        Schedule.Update(settings, Location, applySchedule: applySchedule && scheduleRelevant);
         ThemeManager.Apply(settings.Theme);
         StartupManager.SetEnabled(settings.StartWithWindows);
         if (previous.AutoRestartWatchdog != settings.AutoRestartWatchdog)

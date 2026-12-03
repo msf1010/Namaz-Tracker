@@ -127,9 +127,6 @@ public partial class DashboardView : UserControl, IPageView
             .Select(r => new PrayerCardVm(r, _services, now))
             .ToList();
 
-        TodaySubtitle.Text =
-            $"{prayed} confirmed · {missed} missed{qazaText} · {pending + unknown} awaiting";
-
         var attention = _services.UnresolvedForAttention()
             .Where(o => o.LocalDate < today)
             .ToList();

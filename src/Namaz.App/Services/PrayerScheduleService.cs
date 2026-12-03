@@ -40,10 +40,16 @@ public sealed class PrayerScheduleService
 
     public DateOnly TodayDate => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_clock.UtcNow, Zone).DateTime);
 
-    public void Update(AppSettings settings, GeoLocation? location)
+    public void Update(AppSettings settings, GeoLocation? location, bool applySchedule = false)
     {
         Settings = settings;
         Location = location;
+        if (applySchedule && location is not null)
+        {
+            ApplyScheduleChange();
+            return;
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -198,6 +204,14 @@ public sealed class PrayerScheduleService
         {
             var replacement = PrayerCalendar.BuildOccurrence(
                 today, occurrence.Prayer, times.TimeFor(occurrence.Prayer), Location, Settings, _clock.UtcNow);
+            if (occurrence.Scheduled.EqualsExact(replacement.Scheduled)
+                && occurrence.Location == replacement.Location
+                && occurrence.CalculationMethodId == replacement.CalculationMethodId
+                && occurrence.Madhab == replacement.Madhab)
+            {
+                continue;
+            }
+
             replacement.Id = occurrence.Id;
             _occurrences.UpdateFutureSchedule(replacement, _clock.UtcNow);
         }

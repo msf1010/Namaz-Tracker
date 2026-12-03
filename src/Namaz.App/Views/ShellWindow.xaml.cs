@@ -176,6 +176,7 @@ public partial class ShellWindow : Window
             _pages[key] = page;
         }
 
+        PageHost.Margin = page is DashboardView or StatisticsView ? new Thickness(0) : new Thickness(28, 20, 28, 0);
         PageHost.Content = page;
         WindowMotion.FadeIn(PageHost, 0, 160);
         TitleContext.Text = key switch
