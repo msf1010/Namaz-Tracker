@@ -15,6 +15,14 @@ public static class WhatsNew
     // Keep each note to one short line, written for the person using the app.
     private static readonly Dictionary<string, string[]> Notes = new()
     {
+        ["1.2.1"] = new[]
+        {
+            "Islamic Calendar: browse Hijri months, adjust dates for local moon sightings, and see daily prayer counts with links to your records.",
+            "Ramadan: see the monthly Fajr and iftar timetable, live countdowns, and optional advance reminders.",
+            "Jumuah: set a separate Friday prayer time adjustment in Settings → Calculation.",
+            "Today's Salah: upcoming cards show larger times. The status and buttons appear when each prayer is due.",
+            "The الحمد لله confirmation now starts fading after 1.5 seconds."
+        },
         ["1.1.3"] = new[]
         {
             "Reminders now show a short authentic hadith about that prayer, with its source (Bukhari, Muslim and so on). Jumuah gets its own on Fridays. You can turn this off, or untick any hadith you do not want, in Settings → Reminders.",

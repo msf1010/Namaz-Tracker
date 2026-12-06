@@ -19,7 +19,7 @@ namespace Namaz.App.Views.Pages;
 
 public partial class SettingsView : UserControl, IPageView
 {
-    private static readonly string[] AdjustmentKeys = { "fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha" };
+    private static readonly string[] AdjustmentKeys = { "fajr", "sunrise", "dhuhr", "jumuah", "asr", "maghrib", "isha" };
     private static readonly string[] HighLatitudeLabels =
     {
         "Middle of the night",
@@ -185,6 +185,7 @@ public partial class SettingsView : UserControl, IPageView
         _adjustments["fajr"].Text = settings.FajrAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
         _adjustments["sunrise"].Text = settings.SunriseAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
         _adjustments["dhuhr"].Text = settings.DhuhrAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
+        _adjustments["jumuah"].Text = settings.JumuahAdjustmentMinutes?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         _adjustments["asr"].Text = settings.AsrAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
         _adjustments["maghrib"].Text = settings.MaghribAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
         _adjustments["isha"].Text = settings.IshaAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
@@ -351,6 +352,11 @@ public partial class SettingsView : UserControl, IPageView
 
         foreach (var key in AdjustmentKeys)
         {
+            if (key == "jumuah" && string.IsNullOrWhiteSpace(_adjustments[key].Text))
+            {
+                continue;
+            }
+
             if (!int.TryParse(_adjustments[key].Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
                 || value is < -120 or > 120)
             {
@@ -428,6 +434,7 @@ public partial class SettingsView : UserControl, IPageView
         settings.FajrAdjustmentMinutes = ReadInt(_adjustments["fajr"], settings.FajrAdjustmentMinutes);
         settings.SunriseAdjustmentMinutes = ReadInt(_adjustments["sunrise"], settings.SunriseAdjustmentMinutes);
         settings.DhuhrAdjustmentMinutes = ReadInt(_adjustments["dhuhr"], settings.DhuhrAdjustmentMinutes);
+        settings.JumuahAdjustmentMinutes = int.TryParse(_adjustments["jumuah"].Text, out var jumuah) ? jumuah : null;
         settings.AsrAdjustmentMinutes = ReadInt(_adjustments["asr"], settings.AsrAdjustmentMinutes);
         settings.MaghribAdjustmentMinutes = ReadInt(_adjustments["maghrib"], settings.MaghribAdjustmentMinutes);
         settings.IshaAdjustmentMinutes = ReadInt(_adjustments["isha"], settings.IshaAdjustmentMinutes);
@@ -618,7 +625,7 @@ public partial class SettingsView : UserControl, IPageView
     {
         foreach (var (key, label) in new[]
                  {
-                     ("fajr", "Fajr"), ("sunrise", "Sunrise"), ("dhuhr", "Dhuhr"),
+                     ("fajr", "Fajr"), ("sunrise", "Sunrise"), ("dhuhr", "Dhuhr"), ("jumuah", "Jumuah (Friday)"),
                      ("asr", "Asr"), ("maghrib", "Maghrib"), ("isha", "Isha")
                  })
         {
@@ -656,6 +663,10 @@ public partial class SettingsView : UserControl, IPageView
             };
             box.TextChanged += Control_Changed;
             _adjustments[key] = box;
+            if (key == "jumuah")
+            {
+                box.ToolTip = "Leave blank to use the Dhuhr adjustment on Friday.";
+            }
             Grid.SetColumn(box, 2);
 
             var plus = new Button

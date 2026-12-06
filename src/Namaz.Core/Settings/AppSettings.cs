@@ -56,6 +56,9 @@ public sealed class AppSettings
     public int FajrAdjustmentMinutes { get; set; }
     public int SunriseAdjustmentMinutes { get; set; }
     public int DhuhrAdjustmentMinutes { get; set; }
+    public int? JumuahAdjustmentMinutes { get; set; }
+    public int HijriAdjustmentDays { get; set; }
+    public int RamadanReminderMinutes { get; set; }
     public int AsrAdjustmentMinutes { get; set; }
     public int MaghribAdjustmentMinutes { get; set; }
     public int IshaAdjustmentMinutes { get; set; }
@@ -135,6 +138,7 @@ public sealed class AppSettings
         FajrAdjustmentMinutes = FajrAdjustmentMinutes,
         SunriseAdjustmentMinutes = SunriseAdjustmentMinutes,
         DhuhrAdjustmentMinutes = DhuhrAdjustmentMinutes,
+        JumuahAdjustmentMinutes = JumuahAdjustmentMinutes,
         AsrAdjustmentMinutes = AsrAdjustmentMinutes,
         MaghribAdjustmentMinutes = MaghribAdjustmentMinutes,
         IshaAdjustmentMinutes = IshaAdjustmentMinutes
@@ -182,6 +186,9 @@ public sealed class AppSettings
         FajrAdjustmentMinutes = Math.Clamp(FajrAdjustmentMinutes, -120, 120);
         SunriseAdjustmentMinutes = Math.Clamp(SunriseAdjustmentMinutes, -120, 120);
         DhuhrAdjustmentMinutes = Math.Clamp(DhuhrAdjustmentMinutes, -120, 120);
+        if (JumuahAdjustmentMinutes is { } jumuah) JumuahAdjustmentMinutes = Math.Clamp(jumuah, -120, 120);
+        HijriAdjustmentDays = Math.Clamp(HijriAdjustmentDays, -2, 2);
+        RamadanReminderMinutes = Math.Clamp(RamadanReminderMinutes, 0, 60);
         AsrAdjustmentMinutes = Math.Clamp(AsrAdjustmentMinutes, -120, 120);
         MaghribAdjustmentMinutes = Math.Clamp(MaghribAdjustmentMinutes, -120, 120);
         IshaAdjustmentMinutes = Math.Clamp(IshaAdjustmentMinutes, -120, 120);

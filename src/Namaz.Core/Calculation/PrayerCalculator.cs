@@ -79,7 +79,10 @@ public static class PrayerCalculator
 
         var fajr = ToLocal(date, fajrUtc.Value, zone).AddMinutes(options.FajrAdjustmentMinutes);
         var sunrise = ToLocal(date, sunriseHours, zone).AddMinutes(options.SunriseAdjustmentMinutes + method.SunriseAdjustmentMinutes);
-        var dhuhr = ToLocal(date, transitUtc, zone).AddMinutes(options.DhuhrAdjustmentMinutes + method.DhuhrAdjustmentMinutes);
+        var dhuhrAdjustment = date.DayOfWeek == DayOfWeek.Friday
+            ? options.JumuahAdjustmentMinutes ?? options.DhuhrAdjustmentMinutes
+            : options.DhuhrAdjustmentMinutes;
+        var dhuhr = ToLocal(date, transitUtc, zone).AddMinutes(dhuhrAdjustment + method.DhuhrAdjustmentMinutes);
         var asr = ToLocal(date, asrUtc, zone).AddMinutes(options.AsrAdjustmentMinutes + method.AsrAdjustmentMinutes);
         var maghrib = ToLocal(date, sunsetHours, zone).AddMinutes(options.MaghribAdjustmentMinutes + method.MaghribAdjustmentMinutes);
 

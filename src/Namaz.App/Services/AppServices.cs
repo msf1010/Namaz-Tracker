@@ -140,6 +140,7 @@ public sealed class AppServices : IDisposable
             || previous.FajrAdjustmentMinutes != settings.FajrAdjustmentMinutes
             || previous.SunriseAdjustmentMinutes != settings.SunriseAdjustmentMinutes
             || previous.DhuhrAdjustmentMinutes != settings.DhuhrAdjustmentMinutes
+            || previous.JumuahAdjustmentMinutes != settings.JumuahAdjustmentMinutes
             || previous.AsrAdjustmentMinutes != settings.AsrAdjustmentMinutes
             || previous.MaghribAdjustmentMinutes != settings.MaghribAdjustmentMinutes
             || previous.IshaAdjustmentMinutes != settings.IshaAdjustmentMinutes;

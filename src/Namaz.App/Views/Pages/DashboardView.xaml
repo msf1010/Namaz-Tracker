@@ -13,11 +13,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock x:Name="GreetingText" Style="{StaticResource H1}" Text="Assalamu alaikum"/>
-                    <StackPanel Orientation="Horizontal" Margin="2,5,0,0">
-                        <TextBlock x:Name="DateText" Style="{StaticResource Muted}"/>
-                        <TextBlock Text="·" Style="{StaticResource Muted}" Margin="8,0"/>
-                        <TextBlock x:Name="LocationText" Style="{StaticResource Muted}"/>
-                    </StackPanel>
+                    <TextBlock Style="{StaticResource Muted}" Margin="2,5,0,0" TextWrapping="Wrap"><Run x:Name="DateText"/><Run Text=" · "/><Run x:Name="LocationText"/></TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource GhostButton}" Margin="0,0,6,0" Click="RefreshLocation_Click">
@@ -204,24 +200,24 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource Card}" Margin="0,0,10,10" Padding="16">
-                            <StackPanel>
+                            <StackPanel x:Name="PrayerCardContent">
                                 <Grid>
-                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding Arabic}" FontSize="12.5" HorizontalAlignment="Right"
+                                    <TextBlock x:Name="CardPrayerName" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="CardPrayerArabic" Text="{Binding Arabic}" FontSize="12.5" HorizontalAlignment="Right"
                                                Foreground="{DynamicResource TextTertiary}"/>
                                 </Grid>
-                                <TextBlock Text="{Binding TimeText}" FontSize="22" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                                <TextBlock x:Name="CardPrayerTime" Text="{Binding TimeText}" FontSize="22" FontWeight="SemiBold" Margin="0,8,0,0"/>
                                 <Border Background="{Binding StatusBackground}" CornerRadius="5" Padding="8,3"
-                                        HorizontalAlignment="Left" Margin="0,8,0,0">
+                                        HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding DueVisibility}">
                                     <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusForeground}"
                                                FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
                                 <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="0,8,0,0"
-                                           MinHeight="28"/>
+                                           MinHeight="28" Visibility="{Binding DueVisibility}"/>
                                 <TextBlock Text="{Binding OptionalNote}" Style="{StaticResource Caption}"
                                            Foreground="{DynamicResource TextTertiary}" Margin="0,4,0,0"
                                            Visibility="{Binding OptionalNoteVisibility}"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding DueVisibility}">
                                     <Button Content="Prayed" Padding="9,4" FontSize="11.5" Margin="0,0,5,0"
                                             Tag="{Binding}" Click="Prayed_Click"
                                             Visibility="{Binding OutcomeButtonsVisibility}"/>
@@ -234,6 +230,14 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding DueVisibility}" Value="Collapsed">
+                                <Setter TargetName="PrayerCardContent" Property="VerticalAlignment" Value="Center"/>
+                                <Setter TargetName="CardPrayerName" Property="FontSize" Value="17"/>
+                                <Setter TargetName="CardPrayerArabic" Property="FontSize" Value="16"/>
+                                <Setter TargetName="CardPrayerTime" Property="FontSize" Value="32"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

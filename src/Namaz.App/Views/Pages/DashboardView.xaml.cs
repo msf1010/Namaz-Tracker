@@ -13,8 +13,12 @@ public partial class DashboardView : UserControl, IPageView
 {
     private readonly AppServices _services;
     private readonly ShellWindow _shell;
+    private DateTimeOffset? _nextPrayerCardDue;
     private DateTimeOffset? _prayerCountdownEndsAt;
     private bool _showingCurrentPrayer;
+    private DateOnly? _dateHeaderDay;
+    private DateTimeOffset? _dateHeaderMaghrib;
+    private (DateOnly Civil, DateOnly HijriReference)? _displayedDates;
 
     public DashboardView(AppServices services, ShellWindow shell)
     {
@@ -31,6 +35,11 @@ public partial class DashboardView : UserControl, IPageView
     public void UpdateCountdown()
     {
         var now = _services.Now;
+        UpdateDateHeader(now);
+        if (_nextPrayerCardDue <= now)
+        {
+            UpdatePrayerCards(_services.Schedule.GetDay(_services.Schedule.TodayDate), now);
+        }
         if (_prayerCountdownEndsAt <= now)
         {
             RefreshPrayerCard();
@@ -78,7 +87,9 @@ public partial class DashboardView : UserControl, IPageView
         var hasLocation = location is not null && times is not null;
 
         GreetingText.Text = Greeting();
-        DateText.Text = today.ToString("dddd, d MMMM yyyy");
+        _dateHeaderDay = today;
+        _dateHeaderMaghrib = times?.Maghrib;
+        UpdateDateHeader(_services.Now);
         LocationText.Text = location?.DisplayName ?? "No location set";
 
         LocationPrompt.Visibility = hasLocation ? Visibility.Collapsed : Visibility.Visible;
@@ -89,12 +100,14 @@ public partial class DashboardView : UserControl, IPageView
 
         if (!hasLocation)
         {
+            _nextPrayerCardDue = null;
             _prayerCountdownEndsAt = null;
             AttentionCard.Visibility = Visibility.Collapsed;
             return;
         }
 
         var records = _services.Schedule.GetDay(today);
+        UpdatePrayerCards(records, _services.Now);
         RefreshPrayerCard();
         UpdateCountdown();
 
@@ -119,12 +132,6 @@ public partial class DashboardView : UserControl, IPageView
         ProgressSegments.ItemsSource = obligatory
             .OrderBy(r => r.Prayer)
             .Select(r => new SegmentVm(FillFor(r)))
-            .ToList();
-
-        var now = _services.Now;
-        PrayerCards.ItemsSource = records
-            .OrderBy(r => r.Prayer.DisplayOrder())
-            .Select(r => new PrayerCardVm(r, _services, now))
             .ToList();
 
         var attention = _services.UnresolvedForAttention()
@@ -152,6 +159,36 @@ public partial class DashboardView : UserControl, IPageView
                 : string.Empty;
         CalculationNote.Text =
             $"Calculated locally with {method.Name} · Asr {madhab} · {location!.DisplayName} · {location.CoordinatesText}{highLatitude}";
+    }
+
+    private void UpdatePrayerCards(IReadOnlyList<PrayerOccurrence> records, DateTimeOffset now)
+    {
+        _nextPrayerCardDue = records.Where(record => record.Scheduled > now)
+            .Select(record => (DateTimeOffset?)record.Scheduled).Min();
+        PrayerCards.ItemsSource = records.OrderBy(record => record.Prayer.DisplayOrder())
+            .Select(record => new PrayerCardVm(record, _services, now)).ToList();
+    }
+
+    private void UpdateDateHeader(DateTimeOffset now)
+    {
+        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, _services.Schedule.Zone).DateTime);
+        if (_dateHeaderDay != date)
+        {
+            _dateHeaderDay = date;
+            _dateHeaderMaghrib = _services.Schedule.Calculate(date)?.Maghrib;
+        }
+
+        var hijriReference = HijriDate.Adjust(HijriDate.ReferenceDate(date, now, _dateHeaderMaghrib),
+            _services.Settings.HijriAdjustmentDays);
+        if (_displayedDates == (date, hijriReference))
+        {
+            return;
+        }
+
+        _displayedDates = (date, hijriReference);
+        var civil = date.ToString("dddd, d MMMM yyyy");
+        var hijri = HijriDate.Format(hijriReference);
+        DateText.Text = hijri is null ? civil : $"{civil} · {hijri}";
     }
 
     private string Greeting()
@@ -316,6 +353,7 @@ public partial class DashboardView : UserControl, IPageView
             Name = services.PrayerLabel(occurrence);
             Arabic = services.PrayerArabicLabel(occurrence);
             TimeText = PrayerScheduleService.FormatTime(occurrence.Scheduled, services.Settings.ClockFormat);
+            DueVisibility = occurrence.Scheduled <= now ? Visibility.Visible : Visibility.Collapsed;
             StatusText = occurrence.Status.ToDisplayName();
             StatusBackground = Resource(occurrence.Status switch
             {
@@ -369,6 +407,7 @@ public partial class DashboardView : UserControl, IPageView
         public Brush StatusBackground { get; }
         public Brush StatusForeground { get; }
         public Visibility OutcomeButtonsVisibility { get; }
+        public Visibility DueVisibility { get; }
         public Visibility OptionalNoteVisibility { get; }
     }
 

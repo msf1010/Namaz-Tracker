@@ -6,6 +6,7 @@ using FontStyle = System.Drawing.FontStyle;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Namaz.App.Infrastructure;
+using Namaz.Core.Calculation;
 using Namaz.Core.Domain;
 using Namaz.Core.Settings;
 
@@ -50,11 +51,63 @@ public sealed class TrayService : IDisposable
         {
             Interval = TimeSpan.FromSeconds(20)
         };
-        _refreshTimer.Tick += (_, _) => UpdateStatus();
+        _refreshTimer.Tick += (_, _) =>
+        {
+            UpdateStatus();
+            CheckRamadanReminders();
+        };
         _refreshTimer.Start();
 
         BuildMenu();
         UpdateStatus();
+    }
+
+    private void CheckRamadanReminders()
+    {
+        var settings = _services.Settings;
+        var minutes = settings.RamadanReminderMinutes;
+        if (minutes == 0 || !settings.RemindersEnabled || settings.RemindersPaused || _services.Location is null)
+        {
+            return;
+        }
+
+        var now = _services.Now;
+        if (settings.ToReminderPolicy().IsQuietAt(TimeZoneInfo.ConvertTime(now, _services.Schedule.Zone))) return;
+
+        try
+        {
+            var today = _services.Schedule.TodayDate;
+            foreach (var date in new[] { today, today.AddDays(1) })
+            {
+                if (!HijriDate.IsRamadan(date, settings.HijriAdjustmentDays)
+                    || _services.Schedule.Calculate(date) is not { } times)
+                {
+                    continue;
+                }
+
+                ShowRamadanReminder("Fajr", times.Fajr, date, now, minutes);
+                ShowRamadanReminder("Iftar", times.Maghrib, date, now, minutes);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Could not show Ramadan reminder: {ex.Message}");
+        }
+    }
+
+    private void ShowRamadanReminder(string name, DateTimeOffset time, DateOnly date, DateTimeOffset now, int minutes)
+    {
+        var due = time.AddMinutes(-minutes);
+        if (now < due || now >= due.AddMinutes(1)) return;
+
+        var key = $"ramadan_last_reminder_{name}";
+        var day = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (_services.State.GetString(key) == day) return;
+
+        _notifyIcon.BalloonTipTitle = $"Ramadan · {name}";
+        _notifyIcon.BalloonTipText = $"{name} is at {PrayerScheduleService.FormatTime(time, _services.Settings.ClockFormat)}.";
+        _notifyIcon.ShowBalloonTip(4000);
+        _services.State.SetString(key, day);
     }
 
     public void ShowPausedNotification(bool paused)

@@ -16,6 +16,7 @@ public sealed record CalculationOptions
     public int FajrAdjustmentMinutes { get; init; }
     public int SunriseAdjustmentMinutes { get; init; }
     public int DhuhrAdjustmentMinutes { get; init; }
+    public int? JumuahAdjustmentMinutes { get; init; }
     public int AsrAdjustmentMinutes { get; init; }
     public int MaghribAdjustmentMinutes { get; init; }
     public int IshaAdjustmentMinutes { get; init; }

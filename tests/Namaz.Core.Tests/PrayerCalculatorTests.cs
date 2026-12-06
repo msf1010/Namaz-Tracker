@@ -41,6 +41,20 @@ public class PrayerCalculatorTests
         Assert.Equal(TimeOnly.Parse("19:05"), TimeOnly.FromDateTime(times.Isha.DateTime));
     }
 
+    [Theory]
+    [InlineData(4, 25)]
+    [InlineData(5, 0)]
+    public void JumuahAdjustmentOverridesDhuhrOnlyOnFriday(int day, int expectedMinutes)
+    {
+        var date = new DateOnly(2026, 12, day);
+        var baseline = PrayerCalculator.Calculate(date, Karachi, new CalculationOptions { DhuhrAdjustmentMinutes = 5 });
+        var adjusted = PrayerCalculator.Calculate(date, Karachi,
+            new CalculationOptions { DhuhrAdjustmentMinutes = 5, JumuahAdjustmentMinutes = 30 });
+
+        Assert.Equal(baseline.Dhuhr.AddMinutes(expectedMinutes), adjusted.Dhuhr);
+        Assert.Equal(baseline.Asr, adjusted.Asr);
+    }
+
     [Fact]
     public void HanafiAsr_IsLaterThanShafiiAsr()
     {

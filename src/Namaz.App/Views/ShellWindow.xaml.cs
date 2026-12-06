@@ -53,6 +53,10 @@ public partial class ShellWindow : Window
             if (++_tickCount % 5 == 0)
             {
                 UpdateSidebar();
+                if (PageHost.Content is IslamicCalendarView calendar)
+                {
+                    calendar.RefreshClock();
+                }
             }
             else
             {
@@ -128,6 +132,9 @@ public partial class ShellWindow : Window
             case "statistics":
                 NavStatistics.IsChecked = true;
                 break;
+            case "islamic-calendar":
+                NavIslamicCalendar.IsChecked = true;
+                break;
             default:
                 NavDashboard.IsChecked = true;
                 break;
@@ -143,12 +150,14 @@ public partial class ShellWindow : Window
         }
     }
 
-    public void OpenTodayHistory()
+    public void OpenTodayHistory() => OpenHistoryDate(_services.Schedule.TodayDate);
+
+    public void OpenHistoryDate(DateOnly date)
     {
         NavigateTo("history");
         if (PageHost.Content is HistoryView history)
         {
-            history.ShowDate(_services.Schedule.TodayDate);
+            history.ShowDate(date);
         }
     }
 
@@ -170,19 +179,22 @@ public partial class ShellWindow : Window
             {
                 "history" => new HistoryView(_services, this),
                 "statistics" => new StatisticsView(_services),
+                "islamic-calendar" => new IslamicCalendarView(_services, this),
                 "settings" => new SettingsView(_services, this),
                 _ => (UserControl)new DashboardView(_services, this)
             };
             _pages[key] = page;
         }
 
-        PageHost.Margin = page is DashboardView or StatisticsView ? new Thickness(0) : new Thickness(28, 20, 28, 0);
+        PageHost.Margin = page is DashboardView or StatisticsView or IslamicCalendarView
+            ? new Thickness(0) : new Thickness(28, 20, 28, 0);
         PageHost.Content = page;
         WindowMotion.FadeIn(PageHost, 0, 160);
         TitleContext.Text = key switch
         {
             "history" => "Prayer history",
             "statistics" => "Statistics",
+            "islamic-calendar" => "Islamic Calendar",
             "settings" => "Settings",
             _ => "Dashboard"
         };
