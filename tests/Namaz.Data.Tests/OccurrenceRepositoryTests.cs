@@ -11,6 +11,31 @@ public sealed class OccurrenceRepositoryTests
     private static readonly DateOnly Day = new(2026, 6, 1);
 
     [Fact]
+    public void BulkStatusUpdatesOnlyDueUnresolvedRecordsAndPreservesNotes()
+    {
+        using var fixture = new TestDatabase();
+        var now = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        var pending = TestDatabase.Occurrence(Day, Prayer.Fajr, now.AddHours(-6));
+        var resolved = TestDatabase.Occurrence(Day, Prayer.Dhuhr, now.AddHours(-1));
+        var future = TestDatabase.Occurrence(Day, Prayer.Asr, now.AddHours(1));
+        fixture.Occurrences.InsertMissing(new[] { pending, resolved, future });
+        fixture.Occurrences.UpdateStatus(pending.Id, PrayerStatus.Pending, ConfirmationSource.None,
+            null, false, "Keep this note", updateNotes: true);
+        fixture.Occurrences.UpdateStatus(resolved.Id, PrayerStatus.Qaza, ConfirmationSource.Manual, null, false);
+
+        var updated = fixture.Occurrences.UpdateUnresolvedStatuses(new[] { pending.Id, resolved.Id, future.Id, pending.Id },
+            PrayerStatus.Prayed, ConfirmationSource.Recovery, now);
+
+        Assert.Equal(new[] { pending.Id }, updated);
+        var stored = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Fajr)!;
+        Assert.Equal(PrayerStatus.Prayed, stored.Status);
+        Assert.Equal(now, stored.ConfirmedAt);
+        Assert.Equal("Keep this note", stored.Notes);
+        Assert.Equal(PrayerStatus.Qaza, fixture.Occurrences.GetByPrayerDate(Day, Prayer.Dhuhr)!.Status);
+        Assert.Equal(PrayerStatus.Unknown, fixture.Occurrences.GetByPrayerDate(Day, Prayer.Asr)!.Status);
+    }
+
+    [Fact]
     public void InsertMissing_IsIdempotent_AndNeverRewritesTheSchedule()
     {
         using var fixture = new TestDatabase();

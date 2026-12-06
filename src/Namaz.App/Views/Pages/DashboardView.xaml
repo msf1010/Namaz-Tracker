@@ -157,6 +157,12 @@
                                 Click="OpenHistory_Click"/>
                     </Grid>
                     <TextBlock x:Name="AttentionHint" Style="{StaticResource Muted}" Margin="0,5,0,10"/>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button Content="Mark all…" Click="MarkAllAttention_Click" Style="{StaticResource GhostButton}" Padding="9,4" Margin="0,0,6,4"/>
+                        <Button Content="Clear selection" Click="ClearAttention_Click" Style="{StaticResource GhostButton}" Padding="9,4" Margin="0,0,6,4"/>
+                        <Button Content="Mark selected…" Click="BulkAttention_Click" Style="{StaticResource GhostButton}" Padding="9,4" Margin="0,0,6,4"/>
+                    </WrapPanel>
+                    <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="AttentionList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -167,7 +173,8 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding DateText}" FontSize="12.5" VerticalAlignment="Center"/>
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding SelectionLabel}"
+                                              Content="{Binding DateText}" FontSize="12.5" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="1" Text="{Binding PrayerName}" FontSize="12.5"
                                                FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource Muted}"
@@ -185,6 +192,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </ScrollViewer>
                 </StackPanel>
             </Border>
 

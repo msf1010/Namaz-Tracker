@@ -261,6 +261,31 @@ public sealed class AppServices : IDisposable
             : Occurrences.GetByPrayerDate(occurrence.LocalDate, occurrence.Prayer) ?? occurrence;
     }
 
+    private const string AcknowledgedBacklogKey = "acknowledged_prayer_backlog";
+
+    private HashSet<long> ReadAcknowledgedBacklog() => (State.GetString(AcknowledgedBacklogKey) ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(value => long.TryParse(value, out var id) ? id : 0L)
+        .Where(id => id > 0).ToHashSet();
+
+    public void UpdatePrayerBacklog(IEnumerable<PrayerOccurrence> prayers, PrayerStatus status,
+        ConfirmationSource source = ConfirmationSource.Manual)
+    {
+        var updated = Occurrences.UpdateUnresolvedStatuses(prayers.Select(prayer => prayer.Id), status, source, Now);
+        if (status == PrayerStatus.Unknown)
+        {
+            var acknowledged = ReadAcknowledgedBacklog();
+            acknowledged.UnionWith(updated);
+            State.SetString(AcknowledgedBacklogKey, string.Join(",", acknowledged));
+        }
+        else
+        {
+            foreach (var id in updated) _ = Reminders.NotifyResolvedAsync(id);
+        }
+
+        RaiseStateChanged();
+    }
+
     public IReadOnlyList<PrayerOccurrence> PrepareRecovery()
     {
         var today = Schedule.TodayDate;
@@ -275,7 +300,9 @@ public sealed class AppServices : IDisposable
 
         Schedule.EnsureWindow(start, today);
         var candidates = Occurrences.GetRange(start, today);
-        var recoverable = RecoveryPlanner.FindRecoverable(candidates, heartbeat, Now);
+        var acknowledged = ReadAcknowledgedBacklog();
+        var recoverable = RecoveryPlanner.FindRecoverable(candidates, heartbeat, Now)
+            .Where(prayer => !acknowledged.Contains(prayer.Id)).ToList();
         if (recoverable.Count > 0)
         {
             State.LastRecoveryNotice = Now;
@@ -285,15 +312,16 @@ public sealed class AppServices : IDisposable
         return recoverable;
     }
 
-    public IReadOnlyList<PrayerOccurrence> UnresolvedForAttention(int limit = 8)
+    public IReadOnlyList<PrayerOccurrence> UnresolvedForAttention()
     {
         var today = Schedule.TodayDate;
-        return Occurrences.GetUnresolved(today.AddDays(-30), today)
+        var acknowledged = ReadAcknowledgedBacklog();
+        return Occurrences.GetUnresolved(today.AddDays(-30), today.AddDays(-1))
             .Where(o => o.Prayer.IsObligatory())
+            .Where(o => !acknowledged.Contains(o.Id))
             .Where(o => o.Scheduled <= Now)
             .OrderByDescending(o => o.LocalDate)
             .ThenBy(o => o.Prayer)
-            .Take(limit)
             .ToList();
     }
 

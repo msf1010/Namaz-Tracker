@@ -66,9 +66,17 @@
             </Border>
 
             <Grid Grid.Row="3" Margin="0,16,0,0">
-                <TextBlock x:Name="RemainingText" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                <Button Content="Leave for later" Style="{StaticResource GhostButton}"
-                        HorizontalAlignment="Right" Click="Close_Click"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="RemainingText" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                           TextWrapping="Wrap" Margin="0,0,12,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="BulkButton" Content="Update all remaining…" Style="{StaticResource GhostButton}"
+                            Margin="0,0,8,0" Click="Bulk_Click"/>
+                    <Button Content="Leave for later" Style="{StaticResource GhostButton}" Click="Close_Click"/>
+                </StackPanel>
             </Grid>
         </Grid>
     </Border>

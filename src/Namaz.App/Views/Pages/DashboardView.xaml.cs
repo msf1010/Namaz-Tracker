@@ -134,15 +134,14 @@ public partial class DashboardView : UserControl, IPageView
             .Select(r => new SegmentVm(FillFor(r)))
             .ToList();
 
-        var attention = _services.UnresolvedForAttention()
-            .Where(o => o.LocalDate < today)
-            .ToList();
+        var selected = AttentionItems.Where(item => item.IsSelected).Select(item => item.Occurrence.Id).ToHashSet();
+        var attention = _services.UnresolvedForAttention();
         if (attention.Count > 0)
         {
             AttentionCard.Visibility = Visibility.Visible;
-            AttentionHint.Text =
-                "These prayers are still unrecorded. Silence is never treated as a missed prayer — update them whenever you can.";
-            AttentionList.ItemsSource = attention.Select(o => new AttentionItemVm(o, _services)).ToList();
+            AttentionHint.Text = $"{attention.Count} unrecorded. Select prayers to update them together.";
+            AttentionList.ItemsSource = attention.Select(o => new AttentionItemVm(o, _services)
+                { IsSelected = selected.Contains(o.Id) }).ToList();
         }
         else
         {
@@ -266,6 +265,25 @@ public partial class DashboardView : UserControl, IPageView
             retroactive: occurrence.LocalDate < _services.Schedule.TodayDate,
             confirmedAt: dialog.ConfirmedAt);
         Refresh();
+    }
+
+    private IEnumerable<AttentionItemVm> AttentionItems =>
+        AttentionList.ItemsSource as IEnumerable<AttentionItemVm> ?? Array.Empty<AttentionItemVm>();
+
+    private void MarkAllAttention_Click(object sender, RoutedEventArgs e)
+        => BulkPrayerDialog.Show(Window.GetWindow(this), _services, AttentionItems.Select(item => item.Occurrence).ToList());
+
+    private void ClearAttention_Click(object sender, RoutedEventArgs e)
+    {
+        var items = AttentionItems.ToList();
+        foreach (var item in items) item.IsSelected = false;
+        AttentionList.ItemsSource = items;
+    }
+
+    private void BulkAttention_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = AttentionItems.Where(item => item.IsSelected).Select(item => item.Occurrence).ToList();
+        BulkPrayerDialog.Show(Window.GetWindow(this), _services, selected);
     }
 
     private void AttentionPrayed_Click(object sender, RoutedEventArgs e)
@@ -429,6 +447,8 @@ public partial class DashboardView : UserControl, IPageView
         }
 
         public PrayerOccurrence Occurrence { get; }
+        public bool IsSelected { get; set; }
+        public string SelectionLabel => $"Select {PrayerName}, {DateText}";
         public string DateText { get; }
         public string PrayerName { get; }
         public string Detail { get; }

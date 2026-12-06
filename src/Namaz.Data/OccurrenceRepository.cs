@@ -169,6 +169,36 @@ public sealed class OccurrenceRepository : IReminderStore
         command.ExecuteNonQuery();
     }
 
+    public IReadOnlyList<long> UpdateUnresolvedStatuses(IEnumerable<long> ids, PrayerStatus status,
+        ConfirmationSource source, DateTimeOffset now)
+    {
+        using var connection = _database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            UPDATE occurrences SET status = $status, confirmation_source = $source,
+                confirmed_utc = $confirmed, is_retroactive = $retroactive, updated_utc = $now
+            WHERE id = $id AND scheduled_utc <= $now
+              AND status IN ({(int)PrayerStatus.Unknown}, {(int)PrayerStatus.Pending});
+            """;
+        command.Parameters.AddWithValue("$status", (int)status);
+        command.Parameters.AddWithValue("$source", (int)(status == PrayerStatus.Unknown ? ConfirmationSource.None : source));
+        command.Parameters.AddWithValue("$confirmed", status == PrayerStatus.Prayed ? (object)DbConvert.Iso(now) : DBNull.Value);
+        command.Parameters.AddWithValue("$retroactive", status.IsResolved() ? 1 : 0);
+        command.Parameters.AddWithValue("$now", DbConvert.Iso(now));
+        var idParameter = command.Parameters.AddWithValue("$id", 0L);
+        var updated = new List<long>();
+        foreach (var id in ids.Distinct())
+        {
+            idParameter.Value = id;
+            if (command.ExecuteNonQuery() > 0) updated.Add(id);
+        }
+
+        transaction.Commit();
+        return updated;
+    }
+
     public bool UpdateFutureSchedule(PrayerOccurrence replacement, DateTimeOffset now)
     {
         using var connection = _database.OpenConnection();

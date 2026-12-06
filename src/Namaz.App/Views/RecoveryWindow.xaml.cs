@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Namaz.App.Infrastructure;
 using Namaz.App.Services;
+using Namaz.App.Views.Dialogs;
 using Namaz.Core.Domain;
 
 namespace Namaz.App.Views;
@@ -40,8 +41,9 @@ public partial class RecoveryWindow : Window
         }
 
         var unresolved = _items.Count(o => o.Status.IsUnresolved());
+        BulkButton.IsEnabled = unresolved > 0;
         RemainingText.Text = unresolved == 0
-            ? "Every recovered prayer now has an outcome."
+            ? "No recovered prayers left to review."
             : $"{unresolved} prayer{(unresolved == 1 ? string.Empty : "s")} still unrecorded · nothing is counted as missed";
         EmptyText.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -191,6 +193,16 @@ public partial class RecoveryWindow : Window
                 Foreground = (Brush)FindResource(key)
             }
         };
+    }
+
+    private void Bulk_Click(object sender, RoutedEventArgs e)
+    {
+        var remaining = _items.Where(item => item.IsUnresolved).ToList();
+        if (BulkPrayerDialog.Show(this, _services, remaining, ConfirmationSource.Recovery))
+        {
+            _items.RemoveAll(item => item.IsUnresolved);
+            RefreshRows();
+        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
