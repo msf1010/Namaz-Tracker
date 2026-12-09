@@ -60,13 +60,17 @@ public sealed class PrayerScheduleService
 
     public DailyPrayerTimes? Tomorrow => Location is null ? null : Calculate(TodayDate.AddDays(1));
 
-    /// <summary>When a prayer's on-time window closes: the start of the next obligatory
-    /// prayer from the snapshotted schedule. Isha's window runs until the next Fajr.</summary>
+    /// <summary>Fajr closes at sunrise. Other windows end at the next obligatory prayer.</summary>
     public DateTimeOffset? WindowEndsAt(PrayerOccurrence occurrence)
     {
         if (Location is null || !occurrence.Prayer.IsObligatory())
         {
             return null;
+        }
+
+        if (occurrence.Prayer == Prayer.Fajr)
+        {
+            return PrayerCalendar.CalculateDay(occurrence.LocalDate, occurrence.Location, Settings).Sunrise;
         }
 
         var nextSameDay = _occurrences.GetByDate(occurrence.LocalDate)

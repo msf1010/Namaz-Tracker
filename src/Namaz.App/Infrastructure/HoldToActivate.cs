@@ -26,9 +26,11 @@ internal sealed class HoldToActivate
     private TimeSpan _hold;
     private bool _holding;
     private bool _completed;
+    private Key _activeKey;
     private int _generation;
 
-    public HoldToActivate(Button button, Border fill, TimeSpan hold, Action activated)
+    public HoldToActivate(Button button, Border fill, TimeSpan hold, Action activated,
+        Window shortcutWindow, Key shortcut)
     {
         _button = button;
         _fill = fill;
@@ -59,11 +61,21 @@ internal sealed class HoldToActivate
         _button.PreviewMouseLeftButtonDown += OnMouseDown;
         _button.PreviewMouseLeftButtonUp += OnMouseUp;
         _button.PreviewMouseMove += OnMouseMove;
-        _button.MouseLeave += (_, _) => Cancel();
-        _button.LostMouseCapture += (_, _) => Cancel();
+        _button.MouseLeave += (_, _) => CancelMouseHold();
+        _button.LostMouseCapture += (_, _) => CancelMouseHold();
         _button.LostKeyboardFocus += (_, _) => Cancel();
         _button.PreviewKeyDown += OnKeyDown;
         _button.PreviewKeyUp += OnKeyUp;
+        shortcutWindow.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == shortcut && Keyboard.Modifiers == ModifierKeys.None) StartKeyHold(e);
+        };
+        shortcutWindow.PreviewKeyUp += (_, e) =>
+        {
+            if (e.Key == shortcut) EndKeyHold(e);
+        };
+        shortcutWindow.Deactivated += (_, _) => Cancel();
+        shortcutWindow.Closed += (_, _) => Cancel();
     }
 
     public TimeSpan Hold
@@ -99,7 +111,7 @@ internal sealed class HoldToActivate
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        Cancel();
+        CancelMouseHold();
         if (_button.IsMouseCaptured)
         {
             _button.ReleaseMouseCapture();
@@ -108,7 +120,7 @@ internal sealed class HoldToActivate
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (!_holding)
+        if (!_holding || _activeKey != Key.None)
         {
             return;
         }
@@ -127,6 +139,11 @@ internal sealed class HoldToActivate
             return;
         }
 
+        StartKeyHold(e);
+    }
+
+    private void StartKeyHold(KeyEventArgs e)
+    {
         e.Handled = true;
         if (e.IsRepeat || _holding)
         {
@@ -139,19 +156,29 @@ internal sealed class HoldToActivate
             return;
         }
 
-        Begin();
+        Begin(e.Key);
     }
 
     private void OnKeyUp(object sender, KeyEventArgs e)
     {
         if (e.Key is Key.Space or Key.Enter)
         {
-            e.Handled = true;
-            Cancel();
+            EndKeyHold(e);
         }
     }
 
-    private void Begin()
+    private void EndKeyHold(KeyEventArgs e)
+    {
+        e.Handled = true;
+        if (_activeKey == e.Key) Cancel();
+    }
+
+    private void CancelMouseHold()
+    {
+        if (_activeKey == Key.None) Cancel();
+    }
+
+    private void Begin(Key key = Key.None)
     {
         if (_holding || _completed)
         {
@@ -159,6 +186,7 @@ internal sealed class HoldToActivate
         }
 
         _holding = true;
+        _activeKey = key;
         var generation = ++_generation;
         var duration = new Duration(_hold);
 
@@ -186,6 +214,7 @@ internal sealed class HoldToActivate
         }
 
         _holding = false;
+        _activeKey = Key.None;
         _generation++;
         DrainFill();
     }
@@ -199,6 +228,7 @@ internal sealed class HoldToActivate
 
         _completed = true;
         _holding = false;
+        _activeKey = Key.None;
         _generation++;
 
         if (_button.IsMouseCaptured)

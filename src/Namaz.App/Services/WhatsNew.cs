@@ -15,6 +15,7 @@ public static class WhatsNew
     // Keep each note to one short line, written for the person using the app.
     private static readonly Dictionary<string, string[]> Notes = new()
     {
+        ["1.2.3"] = new[] { "General Bug fixes" },
         ["1.2.1"] = new[]
         {
             "Islamic Calendar: browse Hijri months, adjust dates for local moon sightings, and see daily prayer counts with links to your records.",

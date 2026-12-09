@@ -97,8 +97,8 @@ public partial class ReminderPopup : Window
         // "Not yet" and "Remind me later" are press-and-hold so they cannot be hit by accident.
         var notYetHold = TimeSpan.FromSeconds(settings.NotYetHoldSeconds);
         var snoozeHold = TimeSpan.FromSeconds(settings.SnoozeHoldSeconds);
-        _notYetHold = new HoldToActivate(NotYetButton, NotYetFill, notYetHold, () => Choose(ReminderAction.NotYet));
-        _snoozeHold = new HoldToActivate(SnoozeButton, SnoozeFill, snoozeHold, () => Choose(ReminderAction.Snooze));
+        _notYetHold = new HoldToActivate(NotYetButton, NotYetFill, notYetHold, () => Choose(ReminderAction.NotYet), this, Key.Left);
+        _snoozeHold = new HoldToActivate(SnoozeButton, SnoozeFill, snoozeHold, () => Choose(ReminderAction.Snooze), this, Key.Right);
         ConfigureHoldHints(settings);
 
         if (settings.AllowDismiss && settings.PopupDurationSeconds > 0)
@@ -201,7 +201,7 @@ public partial class ReminderPopup : Window
         ActionChosen?.Invoke(this, action);
         if (IsPrayerConfirmed)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(1500));
+            await Task.Delay(TimeSpan.FromMilliseconds(1250));
         }
 
         if (IsVisible)
@@ -214,33 +214,19 @@ public partial class ReminderPopup : Window
 
     private void ConfigureHoldHints(AppSettings settings)
     {
-        var parts = new List<string>();
-        if (settings.NotYetHoldSeconds > 0)
-        {
-            parts.Add($"Hold \"Not yet\" for {settings.NotYetHoldSeconds} s");
-            NotYetButton.ToolTip = $"Press and hold for {settings.NotYetHoldSeconds} seconds";
-            AutomationProperties.SetHelpText(NotYetButton,
-                $"Press and hold for {settings.NotYetHoldSeconds} seconds to confirm.");
-        }
-
-        if (settings.SnoozeHoldSeconds > 0)
-        {
-            parts.Add($"hold \"Remind me later\" for {settings.SnoozeHoldSeconds} s");
-            SnoozeButton.ToolTip = $"Press and hold for {settings.SnoozeHoldSeconds} seconds";
-            AutomationProperties.SetHelpText(SnoozeButton,
-                $"Press and hold for {settings.SnoozeHoldSeconds} seconds to confirm.");
-        }
-
-        if (parts.Count == 0)
-        {
-            HoldHintText.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        var text = string.Join(" · ", parts);
-        HoldHintText.Text = char.ToUpperInvariant(text[0]) + text[1..];
+        var left = ShortcutHint("Left Arrow", settings.NotYetHoldSeconds);
+        var right = ShortcutHint("Right Arrow", settings.SnoozeHoldSeconds);
+        NotYetButton.ToolTip = left;
+        SnoozeButton.ToolTip = right;
+        AutomationProperties.SetHelpText(NotYetButton, left);
+        AutomationProperties.SetHelpText(SnoozeButton, right);
+        HoldHintText.Text = $"Not yet: {left} · Remind me later: {right}";
         HoldHintText.Visibility = Visibility.Visible;
     }
+
+    private static string ShortcutHint(string key, int seconds) => seconds > 0
+        ? $"Hold the button or {key} for {seconds}s"
+        : $"Press {key}";
 
     // On a Friday the main button records Jumuah; the secondary one records plain Dhuhr.
     private void Prayed_Click(object sender, RoutedEventArgs e)
