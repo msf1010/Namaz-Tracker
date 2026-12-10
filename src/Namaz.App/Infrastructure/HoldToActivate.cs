@@ -145,13 +145,14 @@ internal sealed class HoldToActivate
     private void StartKeyHold(KeyEventArgs e)
     {
         e.Handled = true;
-        if (e.IsRepeat || _holding)
+        if (e.IsRepeat || _holding || _completed)
         {
             return;
         }
 
         if (_hold <= TimeSpan.Zero)
         {
+            _activeKey = e.Key;
             Complete();
             return;
         }
@@ -224,6 +225,11 @@ internal sealed class HoldToActivate
         if (_completed)
         {
             return;
+        }
+
+        if (_activeKey is Key.Left or Key.Right)
+        {
+            ArrowRepeatShield.Start(_activeKey);
         }
 
         _completed = true;

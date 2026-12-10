@@ -66,6 +66,8 @@ public partial class SettingsView : UserControl, IPageView
         _ready = true;
 
         _services.LocationChanged += (_, _) => UpdateLocationUi();
+        _services.Updater.Changed += (_, _) => RefreshUpdateControls();
+        _services.SettingsSaved += (_, _) => RefreshUpdateControls();
         _services.StateChanged += (_, _) =>
         {
             if (_ready)
@@ -75,10 +77,49 @@ public partial class SettingsView : UserControl, IPageView
         };
 
         UpdateLocationUi();
+        RefreshUpdateControls();
         RefreshDynamic();
     }
 
     public void Refresh() => RefreshDynamic();
+
+    private void RefreshUpdateControls()
+    {
+        var updater = _services.Updater;
+        var mode = _services.Settings.UpdateMode;
+        UpdateControls.Visibility = updater.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
+        UpdateModeBox.SelectedIndex = mode switch
+        {
+            AppUpdateMode.Automatic => 1,
+            AppUpdateMode.Manual => 2,
+            _ => 0
+        };
+        UpdateStatusText.Text = !updater.IsInstalled ? "In-app updates are available when Namaz is installed with the Windows setup."
+            : mode is null ? "Choose how you want Namaz to handle updates." : updater.Status;
+        CheckUpdatesButton.IsEnabled = mode is not null && !updater.IsBusy;
+        InstallUpdateButton.Visibility = mode == AppUpdateMode.Manual && updater.AvailableVersion is not null
+            ? Visibility.Visible : Visibility.Collapsed;
+        InstallUpdateButton.IsEnabled = !updater.IsBusy;
+    }
+
+    private async void UpdateMode_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || UpdateModeBox.SelectedIndex is not (1 or 2)) return;
+
+        var mode = UpdateModeBox.SelectedIndex == 1 ? AppUpdateMode.Automatic : AppUpdateMode.Manual;
+        if (_services.Settings.UpdateMode == mode) return;
+
+        var settings = _services.Settings.Clone();
+        settings.UpdateMode = mode;
+        _services.SaveSettings(settings, applySchedule: false);
+        await _services.Updater.CheckAsync(() => _services.Settings.UpdateMode);
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+        => await _services.Updater.CheckAsync(() => _services.Settings.UpdateMode);
+
+    private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
+        => await ((App)Application.Current).InstallUpdateAsync();
 
     private bool _syncingTabs;
 

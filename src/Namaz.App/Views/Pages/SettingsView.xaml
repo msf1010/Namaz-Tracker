@@ -798,9 +798,28 @@
                         <TextBlock Text="About Namaz" Style="{StaticResource H3}"/>
                         <TextBlock x:Name="VersionText" Style="{StaticResource Body}" Margin="0,4,0,12"/>
 
+                        <TextBlock Text="App updates" Style="{StaticResource SettingName}"/>
+                        <StackPanel x:Name="UpdateControls" Margin="0,6,0,0">
+                            <ComboBox x:Name="UpdateModeBox" AutomationProperties.Name="Update preference"
+                                      SelectionChanged="UpdateMode_Changed" HorizontalAlignment="Left" MinWidth="190">
+                                <ComboBoxItem Content="Choose update mode" IsEnabled="False"/>
+                                <ComboBoxItem Content="Automatic"/>
+                                <ComboBoxItem Content="Manual"/>
+                            </ComboBox>
+                            <TextBlock Text="Automatic installs updates when you exit Namaz. Manual lets you choose when to install."
+                                       Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource GhostButton}"
+                                        Margin="0,0,8,4" Click="CheckUpdates_Click"/>
+                                <Button x:Name="InstallUpdateButton" Content="Install update and restart" Style="{StaticResource PrimaryButton}"
+                                        Margin="0,0,8,4" Click="InstallUpdate_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,14"/>
+
                         <TextBlock Text="Local-first by design"
                                    Style="{StaticResource SettingName}" Margin="0,0,0,4"/>
-                        <TextBlock Text="Namaz has no accounts and performs no analytics. Prayer history, settings and location stay in the local database. The only optional network request is IP-based location lookup, and it only runs when you ask for it."
+                        <TextBlock Text="Namaz has no accounts and performs no analytics. Prayer history, settings and your saved location stay in the local database. Namaz checks GitHub for updates when an update mode is selected."
                                    Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                         <TextBlock Text="Calculation" Style="{StaticResource SettingName}" Margin="0,0,0,4"/>

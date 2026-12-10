@@ -13,6 +13,7 @@ namespace Namaz.App.Services;
 /// </summary>
 public sealed class AppServices : IDisposable
 {
+    public AppUpdater Updater { get; } = new();
     private readonly SystemClock _clock = new();
     private bool _initialized;
 

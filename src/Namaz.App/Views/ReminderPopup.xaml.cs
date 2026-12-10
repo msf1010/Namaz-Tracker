@@ -115,6 +115,13 @@ public partial class ReminderPopup : Window
         {
             PlaceOnScreen();
             DimOverlay.ShowBehind(this, ScreenTargets.Resolve(_settings.ReminderScreen), settings.AlwaysOnTop);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                if (IsVisible && !_completing && ReminderFocus.TryActivate(this))
+                {
+                    Keyboard.Focus(this);
+                }
+            }));
         };
         WindowMotion.Attach(this, CardScale, 0.94);
     }

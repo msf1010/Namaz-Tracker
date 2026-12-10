@@ -15,6 +15,11 @@ public static class WhatsNew
     // Keep each note to one short line, written for the person using the app.
     private static readonly Dictionary<string, string[]> Notes = new()
     {
+        ["1.2.4"] = new[]
+        {
+            "Choose automatic or manual app updates under Settings → About. In manual mode, look for Update available to install and restart.",
+            "Reminders now request keyboard focus when they appear and briefly block held arrow-key repeats after Not yet or Remind me later."
+        },
         ["1.2.3"] = new[] { "General Bug fixes" },
         ["1.2.1"] = new[]
         {

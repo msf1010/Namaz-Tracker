@@ -47,6 +47,9 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                <Button x:Name="UpdateShortcut" Content="Set up updates" Visibility="Collapsed"
+                        Style="{StaticResource GhostButton}" Padding="8,3" Margin="0,0,8,0"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="UpdateShortcut_Click"/>
                 <Border x:Name="ReminderPill" Style="{StaticResource Pill}" Background="{DynamicResource AccentSoft}">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="ReminderDot" Width="7" Height="7" Fill="{DynamicResource Accent}"

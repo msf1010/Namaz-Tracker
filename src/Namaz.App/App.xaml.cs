@@ -27,6 +27,7 @@ public partial class App : Application
     private bool _whatsNewPending;
     private bool _existingUser;
     private bool _sessionEnding;
+    private DispatcherTimer? _updateTimer;
 
     public bool IsExiting { get; private set; }
 
@@ -153,6 +154,11 @@ public partial class App : Application
         _tray = new TrayService(_services, ShowShell, OpenSettingsFromTray,
             () => ExitApp("Exit was chosen in the tray menu", deliberate: true));
 
+        _updateTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(30) };
+        _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync();
+        _updateTimer.Start();
+        _ = CheckForUpdatesAsync();
+
         var launchedAtSignIn = e.Args.Any(arg =>
             string.Equals(arg, "--startup", StringComparison.OrdinalIgnoreCase));
         var startHidden = keepAlive
@@ -185,7 +191,21 @@ public partial class App : Application
         _ = RefreshAutomaticLocationAsync();
         Logger.Info("Startup complete. Reminders are " + (IsPaused ? "paused." : "active."));
 
-        _ = AppUpdater.CheckInBackgroundAsync();
+    }
+
+    private Task CheckForUpdatesAsync() => _services is { } services && !IsExiting
+        ? services.Updater.CheckAsync(() => services.Settings.UpdateMode)
+        : Task.CompletedTask;
+
+    internal async Task InstallUpdateAsync()
+    {
+        if (_services is not { } services || IsExiting) return;
+
+        if (await services.Updater.PrepareManualInstallAsync() && !IsExiting
+            && services.Updater.TryScheduleInstall(restart: true))
+        {
+            ExitApp("Install update was chosen", deliberate: true, updateScheduled: true);
+        }
     }
 
     private bool IsPaused =>
@@ -599,7 +619,8 @@ public partial class App : Application
     /// <param name="deliberate">True only when the user chose to quit. Anything else leaves the
     /// session marked as not cleanly ended, so the auto-restart task restarts Namaz.</param>
     /// <param name="restartExecutable">Executable to launch after releasing the single-instance mutex.</param>
-    private void ExitApp(string reason, bool deliberate = false, string? restartExecutable = null)
+    /// <param name="updateScheduled">Whether the updater is already waiting for Namaz to exit.</param>
+    private void ExitApp(string reason, bool deliberate = false, string? restartExecutable = null, bool updateScheduled = false)
     {
         if (IsExiting)
         {
@@ -607,6 +628,13 @@ public partial class App : Application
         }
 
         IsExiting = true;
+        _updateTimer?.Stop();
+        if (!updateScheduled && _services is { } services && services.Settings.UpdateMode == AppUpdateMode.Automatic
+            && services.Updater.TryScheduleInstall(restart: restartExecutable is not null))
+        {
+            restartExecutable = null;
+        }
+
         Logger.Info($"Namaz is exiting: {reason}.");
 
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;

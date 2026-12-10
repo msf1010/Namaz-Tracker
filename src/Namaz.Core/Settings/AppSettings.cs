@@ -11,6 +11,8 @@ public enum PopupPosition
     BottomLeft = 3
 }
 
+public enum AppUpdateMode { Automatic, Manual }
+
 public sealed class AppSettings
 {
     public const int CurrentSchemaVersion = 1;
@@ -29,6 +31,7 @@ public sealed class AppSettings
     public bool AutoRestartWatchdog { get; set; } = true;
     public bool ShowSunrise { get; set; } = true;
     public bool OnboardingCompleted { get; set; }
+    public AppUpdateMode? UpdateMode { get; set; }
 
     // Displays (device names such as \\.\DISPLAY1; null means the primary monitor)
     public string? AppWindowScreen { get; set; }
@@ -217,6 +220,7 @@ public sealed class AppSettings
         }
 
         if (!Enum.IsDefined(Theme)) Theme = ThemeMode.System;
+        if (UpdateMode is { } mode && !Enum.IsDefined(mode)) UpdateMode = null;
         if (!Enum.IsDefined(ClockFormat)) ClockFormat = ClockFormat.TwelveHour;
         if (!Enum.IsDefined(AsrMadhab)) AsrMadhab = AsrMadhab.Shafii;
         if (!Enum.IsDefined(HighLatitudeRule)) HighLatitudeRule = HighLatitudeRule.MiddleOfTheNight;

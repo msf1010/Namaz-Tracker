@@ -32,6 +32,9 @@ public partial class ShellWindow : Window
 
         ThemeManager.ApplyToWindow(this);
         ThemeManager.ThemeApplied += (_, _) => ThemeManager.ApplyToWindow(this);
+        _services.Updater.Changed += (_, _) => RefreshUpdateShortcut();
+        _services.SettingsSaved += (_, _) => RefreshUpdateShortcut();
+        RefreshUpdateShortcut();
         ScreenTargets.ConstrainMaximizeToWorkArea(this);
 
         _services.StateChanged += (_, _) =>
@@ -140,6 +143,17 @@ public partial class ShellWindow : Window
                 break;
         }
     }
+
+    private void RefreshUpdateShortcut()
+    {
+        var chooseMode = _services.Settings.UpdateMode is null;
+        var available = _services.Settings.UpdateMode == AppUpdateMode.Manual && _services.Updater.AvailableVersion is not null;
+        UpdateShortcut.Visibility = _services.Updater.IsInstalled && (chooseMode || available)
+            ? Visibility.Visible : Visibility.Collapsed;
+        UpdateShortcut.Content = chooseMode ? "Set up updates" : "Update available";
+    }
+
+    private void UpdateShortcut_Click(object sender, RoutedEventArgs e) => OpenSettings("about");
 
     public void OpenSettings(string section = "general")
     {
