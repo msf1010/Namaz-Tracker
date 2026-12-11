@@ -100,7 +100,8 @@
                                 <TextBlock x:Name="NextCountdown" Text="" FontSize="15" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="NextDetail" Text="" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <StackPanel x:Name="SunrisePanel" Grid.Column="2" VerticalAlignment="Center"
+                                        HorizontalAlignment="Right" Visibility="Collapsed">
                                 <TextBlock Text="SUNRISE" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>
                                 <TextBlock x:Name="SunriseText" Text="—" FontSize="15" FontWeight="SemiBold"
                                            HorizontalAlignment="Right"/>

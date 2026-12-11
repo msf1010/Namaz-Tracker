@@ -57,7 +57,19 @@ public partial class DashboardView : UserControl, IPageView
     private void RefreshPrayerCard()
     {
         var current = _services.Schedule.CurrentUnrecordedPrayer();
-        var next = current is null ? _services.Schedule.NextPrayer : null;
+        var next = _services.Schedule.NextPrayer;
+        var sunrise = _services.Settings.ShowSunrise ? next switch
+        {
+            { Prayer: Prayer.Isha } => _services.Schedule.Calculate(next.Date.AddDays(1))?.Sunrise,
+            { Prayer: Prayer.Fajr } => _services.Schedule.Calculate(next.Date)?.Sunrise,
+            _ => null
+        } : null;
+        SunrisePanel.Visibility = sunrise.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        if (sunrise is { } time)
+        {
+            SunriseText.Text = PrayerScheduleService.FormatTime(time, _services.Settings.ClockFormat);
+        }
+
         _showingCurrentPrayer = current is not null;
         _prayerCountdownEndsAt = current?.EndsAt ?? next?.Time;
 
@@ -69,7 +81,7 @@ public partial class DashboardView : UserControl, IPageView
         var prayer = current?.Occurrence.Prayer ?? next!.Prayer;
         var date = current?.Occurrence.LocalDate ?? next!.Date;
         var scheduled = current?.Occurrence.Scheduled ?? next!.Time;
-        var isTomorrow = next?.IsTomorrow == true;
+        var isTomorrow = current is null && next?.IsTomorrow == true;
         NextCaption.Text = _showingCurrentPrayer ? "CURRENT PRAYER"
             : isTomorrow ? "NEXT PRAYER · TOMORROW" : "NEXT PRAYER";
         NextName.Text = _services.PrayerLabel(prayer, date);
@@ -111,8 +123,6 @@ public partial class DashboardView : UserControl, IPageView
         RefreshPrayerCard();
         UpdateCountdown();
 
-        SunriseText.Text = PrayerScheduleService.FormatTime(times!.Sunrise, _services.Settings.ClockFormat);
-
         var obligatory = records.Where(r => r.Prayer.IsObligatory()).ToList();
         var prayed = obligatory.Count(r => r.Status == PrayerStatus.Prayed);
         var missed = obligatory.Count(r => r.Status == PrayerStatus.Missed);
@@ -151,7 +161,7 @@ public partial class DashboardView : UserControl, IPageView
 
         var method = CalculationMethodCatalog.Get(_services.Settings.CalculationMethodId);
         var madhab = _services.Settings.AsrMadhab == AsrMadhab.Hanafi ? "Hanafi" : "Shafi'i / standard";
-        var highLatitude = times.HighLatitudeAdjusted
+        var highLatitude = times!.HighLatitudeAdjusted
             ? " · high-latitude adjustment applied"
             : times.ExtremeLatitudeEstimated
                 ? " · extreme latitude: estimated schedule"
