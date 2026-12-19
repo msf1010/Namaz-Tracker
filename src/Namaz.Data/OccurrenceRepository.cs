@@ -199,7 +199,7 @@ public sealed class OccurrenceRepository : IReminderStore
         return updated;
     }
 
-    public bool UpdateFutureSchedule(PrayerOccurrence replacement, DateTimeOffset now)
+    public bool UpdateFutureSchedule(PrayerOccurrence replacement, DateTimeOffset now, bool moveUnresolvedToFuture = false)
     {
         using var connection = _database.OpenConnection();
         using var transaction = connection.BeginTransaction();
@@ -226,9 +226,10 @@ public sealed class OccurrenceRepository : IReminderStore
             WHERE id = $id
               AND status IN (0, 1)
               AND confirmed_utc IS NULL
-              AND scheduled_utc > $now;
+              AND (scheduled_utc > $now OR ($moveUnresolved = 1 AND $scheduledUtc > $now));
             """;
         command.Parameters.AddWithValue("$scheduledUtc", DbConvert.Iso(replacement.Scheduled));
+        command.Parameters.AddWithValue("$moveUnresolved", moveUnresolvedToFuture ? 1 : 0);
         command.Parameters.AddWithValue("$scheduledLocal", replacement.ScheduledLocalText);
         command.Parameters.AddWithValue("$offset", (int)replacement.Scheduled.Offset.TotalMinutes);
         command.Parameters.AddWithValue("$tz", replacement.Location.TimeZoneId);

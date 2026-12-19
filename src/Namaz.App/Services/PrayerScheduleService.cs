@@ -140,9 +140,9 @@ public sealed class PrayerScheduleService
             }
 
             var tomorrow = Calculate(today.AddDays(1));
-            return tomorrow is null
-                ? null
-                : new NextPrayerInfo(Prayer.Fajr, tomorrow.Fajr, today.AddDays(1), IsTomorrow: true);
+            return tomorrow?.NextPrayer(now) is { } upcoming
+                ? new NextPrayerInfo(upcoming.Prayer, upcoming.Time, tomorrow.Date, IsTomorrow: true)
+                : null;
         }
     }
 
@@ -193,7 +193,7 @@ public sealed class PrayerScheduleService
     }
 
     /// <summary>Applies new coordinates/method to today's prayers that have not happened yet.
-    /// Past rows and resolved rows are never touched.</summary>
+    /// A fixed time can also move today's unrecorded prayer to later today.</summary>
     public void ApplyScheduleChange()
     {
         if (Location is null)
@@ -217,7 +217,8 @@ public sealed class PrayerScheduleService
             }
 
             replacement.Id = occurrence.Id;
-            _occurrences.UpdateFutureSchedule(replacement, _clock.UtcNow);
+            _occurrences.UpdateFutureSchedule(replacement, _clock.UtcNow,
+                moveUnresolvedToFuture: Settings.FixedTimes.For(occurrence.Prayer, today) is not null);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

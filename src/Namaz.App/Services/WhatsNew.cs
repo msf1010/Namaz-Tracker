@@ -15,6 +15,11 @@ public static class WhatsNew
     // Keep each note to one short line, written for the person using the app.
     private static readonly Dictionary<string, string[]> Notes = new()
     {
+        ["1.2.5"] = new[]
+        {
+            "Set fixed local prayer times, including a separate Friday Jumuah time, under Settings → Calculation.",
+            "The dashboard shows sunrise when Isha or Fajr is next. Today's progress shows prayer counts and the link to today's records."
+        },
         ["1.2.4"] = new[]
         {
             "Choose automatic or manual app updates under Settings → About. In manual mode, look for Update available to install and restart.",

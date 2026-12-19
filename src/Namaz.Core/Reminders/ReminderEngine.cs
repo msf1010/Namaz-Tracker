@@ -111,7 +111,7 @@ public sealed class ReminderEngine : IDisposable
                 if (_activeOccurrenceId is { } activeId)
                 {
                     var active = occurrences.FirstOrDefault(o => o.Id == activeId);
-                    if (active is not null && policy.IsEnabledFor(active.Prayer) &&
+                    if (active is not null && active.Scheduled <= now && policy.IsEnabledFor(active.Prayer) &&
                         now - _activeSince <= MaxPopupLifetime && !WindowClosed(active))
                     {
                         activeIsValid = true;

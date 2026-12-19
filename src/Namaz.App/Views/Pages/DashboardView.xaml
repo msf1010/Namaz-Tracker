@@ -134,10 +134,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <StackPanel Margin="0,14,0,0">
-                            <TextBlock x:Name="ProgressSummary" Style="{StaticResource Muted}"/>
-                            <TextBlock x:Name="ReminderSummary" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
-                        </StackPanel>
+                        <TextBlock x:Name="ProgressSummary" Style="{StaticResource Muted}" Margin="0,14,0,0"/>
                         <Border Style="{StaticResource Divider}" Margin="0,12,0,10"/>
                         <Button Content="View today's records" Style="{StaticResource LinkButton}"
                                 HorizontalAlignment="Left" Click="OpenTodayHistory_Click"/>

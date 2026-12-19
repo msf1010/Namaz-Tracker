@@ -144,7 +144,8 @@ public sealed class AppServices : IDisposable
             || previous.JumuahAdjustmentMinutes != settings.JumuahAdjustmentMinutes
             || previous.AsrAdjustmentMinutes != settings.AsrAdjustmentMinutes
             || previous.MaghribAdjustmentMinutes != settings.MaghribAdjustmentMinutes
-            || previous.IshaAdjustmentMinutes != settings.IshaAdjustmentMinutes;
+            || previous.IshaAdjustmentMinutes != settings.IshaAdjustmentMinutes
+            || previous.FixedTimes != settings.FixedTimes;
 
         Schedule.Update(settings, Location, applySchedule: applySchedule && scheduleRelevant);
         ThemeManager.Apply(settings.Theme);

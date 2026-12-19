@@ -41,7 +41,7 @@ public partial class IslamicCalendarView : UserControl, IPageView
     {
         var adjustment = _services.Settings.HijriAdjustmentDays;
         var localDate = _services.Schedule.TodayDate;
-        var reference = HijriDate.ReferenceDate(localDate, _services.Now, _services.Schedule.Calculate(localDate)?.Maghrib);
+        var reference = HijriDate.ReferenceDate(localDate, _services.Now, _services.Schedule.Calculate(localDate)?.FastingMaghrib);
         var today = HijriDate.Adjust(reference, adjustment);
         if (!refreshRecords && _today == today && _adjustment == adjustment)
         {
@@ -193,8 +193,8 @@ public partial class IslamicCalendarView : UserControl, IPageView
             if (times is not null) _ramadanTimes.Add(times);
 
             AddRamadanCell($"{day + 1} Ramadan · {date:ddd, d MMM}");
-            AddRamadanCell(times is null ? "—" : PrayerScheduleService.FormatTime(times.Fajr, _services.Settings.ClockFormat));
-            AddRamadanCell(times is null ? "—" : PrayerScheduleService.FormatTime(times.Maghrib, _services.Settings.ClockFormat));
+            AddRamadanCell(times is null ? "—" : PrayerScheduleService.FormatTime(times.FastingFajr, _services.Settings.ClockFormat));
+            AddRamadanCell(times is null ? "—" : PrayerScheduleService.FormatTime(times.FastingMaghrib, _services.Settings.ClockFormat));
         }
 
         UpdateRamadanCountdown();
@@ -216,11 +216,11 @@ public partial class IslamicCalendarView : UserControl, IPageView
             return;
         }
 
-        var fajr = _ramadanTimes.FirstOrDefault(times => times.Fajr > now);
-        var iftar = _ramadanTimes.FirstOrDefault(times => times.Maghrib > now);
+        var fajr = _ramadanTimes.FirstOrDefault(times => times.FastingFajr > now);
+        var iftar = _ramadanTimes.FirstOrDefault(times => times.FastingMaghrib > now);
         var countdowns = new List<string>();
-        if (fajr is not null) countdowns.Add(FormatRamadanCountdown("Fajr", fajr.Fajr, now));
-        if (iftar is not null) countdowns.Add(FormatRamadanCountdown("Iftar", iftar.Maghrib, now));
+        if (fajr is not null) countdowns.Add(FormatRamadanCountdown("Fajr", fajr.FastingFajr, now));
+        if (iftar is not null) countdowns.Add(FormatRamadanCountdown("Iftar", iftar.FastingMaghrib, now));
         RamadanCountdown.Text = countdowns.Count == 0 ? "This Ramadan timetable has ended."
             : string.Join(Environment.NewLine, countdowns);
     }

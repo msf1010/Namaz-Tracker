@@ -352,7 +352,7 @@ public partial class App : Application
         }
 
         var occurrence = _services.Occurrences.GetByPrayerDate(args.LocalDate, args.Prayer);
-        if (occurrence is null || occurrence.Status.IsResolved()
+        if (occurrence is null || occurrence.Status.IsResolved() || occurrence.Scheduled > _services.Now
             || (_services.Schedule.WindowEndsAt(occurrence) is { } end && _services.Now >= end))
         {
             _ = _services.Reminders.Engine.ReportPopupClosedAsync(args.OccurrenceId);

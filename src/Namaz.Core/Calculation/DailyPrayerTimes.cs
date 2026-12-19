@@ -19,6 +19,10 @@ public sealed class DailyPrayerTimes
     public required DateTimeOffset Asr { get; init; }
     public required DateTimeOffset Maghrib { get; init; }
     public required DateTimeOffset Isha { get; init; }
+    public DateTimeOffset? CalculatedFajr { get; init; }
+    public DateTimeOffset? CalculatedMaghrib { get; init; }
+    public DateTimeOffset FastingFajr => CalculatedFajr ?? Fajr;
+    public DateTimeOffset FastingMaghrib => CalculatedMaghrib ?? Maghrib;
 
     /// <summary>Start of the last third of the night that ends at this date's Fajr. Tahajjud is
     /// optional and is recorded from this point until Fajr.</summary>
@@ -41,7 +45,7 @@ public sealed class DailyPrayerTimes
     /// <summary>Returns the next obligatory prayer after <paramref name="now"/>, or null.</summary>
     public (Prayer Prayer, DateTimeOffset Time)? NextPrayer(DateTimeOffset now)
     {
-        foreach (var (prayer, time) in Obligatory)
+        foreach (var (prayer, time) in Obligatory.OrderBy(item => item.Time))
         {
             if (time > now)
             {

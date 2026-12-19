@@ -20,6 +20,7 @@ public sealed record CalculationOptions
     public int AsrAdjustmentMinutes { get; init; }
     public int MaghribAdjustmentMinutes { get; init; }
     public int IshaAdjustmentMinutes { get; init; }
+    public FixedPrayerTimes FixedTimes { get; init; } = new();
 
     public static CalculationOptions Default { get; } = new();
 

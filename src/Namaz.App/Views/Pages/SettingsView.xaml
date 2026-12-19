@@ -358,6 +358,11 @@
                                    Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <StackPanel x:Name="AdjustmentsPanel"/>
 
+                        <TextBlock Text="FIXED PRAYER TIMES" Style="{StaticResource Caption}" Margin="0,12,0,8"/>
+                        <TextBlock Text="Enter a local 24-hour time such as 13:30. A fixed time replaces the calculated time and minute adjustment. On Fridays, a fixed Jumuah time takes priority over a fixed Dhuhr time."
+                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <WrapPanel x:Name="FixedTimesPanel"/>
+
                         <Border x:Name="CustomPanel" Style="{StaticResource SunkenCard}" Margin="0,4,0,12"
                                 Visibility="Collapsed">
                             <StackPanel>

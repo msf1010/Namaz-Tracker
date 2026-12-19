@@ -196,6 +196,11 @@ public sealed class OccurrenceRepositoryTests
 
         var storedPast = fixture.Occurrences.GetByPrayerDate(Day, Prayer.Fajr)!;
         Assert.Equal(past.Scheduled, storedPast.Scheduled);
+
+        var postponed = TestDatabase.Occurrence(Day, Prayer.Fajr, now.AddHours(1));
+        postponed.Id = past.Id;
+        Assert.True(fixture.Occurrences.UpdateFutureSchedule(postponed, now, moveUnresolvedToFuture: true));
+        Assert.Equal(postponed.Scheduled, fixture.Occurrences.GetByPrayerDate(Day, Prayer.Fajr)!.Scheduled);
     }
 
     [Fact]

@@ -112,6 +112,17 @@ public static class PrayerCalculator
             ? nightStart + TimeSpan.FromTicks(nightSpan.Ticks * 2 / 3)
             : fajr.AddHours(-2.0);
 
+        DateTimeOffset Scheduled(TimeOnly? fixedTime, DateTimeOffset calculated)
+        {
+            if (fixedTime is not { } time) return RoundToMinute(calculated);
+
+            var local = date.ToDateTime(time);
+            // When the clock skips over the requested time, use the first valid minute.
+            while (zone.IsInvalidTime(local)) local = local.AddMinutes(1);
+            return new DateTimeOffset(local, zone.GetUtcOffset(local));
+        }
+
+        var fixedTimes = options.FixedTimes;
         return new DailyPrayerTimes
         {
             Date = date,
@@ -122,12 +133,14 @@ public static class PrayerCalculator
             HighLatitudeRule = options.HighLatitudeRule,
             HighLatitudeAdjusted = adjusted,
             ExtremeLatitudeEstimated = extreme,
-            Fajr = RoundToMinute(fajr),
+            Fajr = Scheduled(fixedTimes.For(Prayer.Fajr, date), fajr),
             Sunrise = RoundToMinute(sunrise),
-            Dhuhr = RoundToMinute(dhuhr),
-            Asr = RoundToMinute(asr),
-            Maghrib = RoundToMinute(maghrib),
-            Isha = RoundToMinute(isha),
+            Dhuhr = Scheduled(fixedTimes.For(Prayer.Dhuhr, date), dhuhr),
+            Asr = Scheduled(fixedTimes.For(Prayer.Asr, date), asr),
+            Maghrib = Scheduled(fixedTimes.For(Prayer.Maghrib, date), maghrib),
+            Isha = Scheduled(fixedTimes.For(Prayer.Isha, date), isha),
+            CalculatedFajr = RoundToMinute(fajr),
+            CalculatedMaghrib = RoundToMinute(maghrib),
             Tahajjud = RoundToMinute(lastThird.ToOffset(fajr.Offset))
         };
     }

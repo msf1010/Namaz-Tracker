@@ -38,6 +38,7 @@ public partial class SettingsView : UserControl, IPageView
     private readonly AppServices _services;
     private readonly ShellWindow _shell;
     private readonly Dictionary<string, TextBox> _adjustments = new();
+    private readonly Dictionary<string, TextBox> _fixedTimes = new();
     private IReadOnlyList<ScreenOption> _screenChoices = Array.Empty<ScreenOption>();
     private string? _customSoundPath;
     private bool _loading;
@@ -230,6 +231,12 @@ public partial class SettingsView : UserControl, IPageView
         _adjustments["asr"].Text = settings.AsrAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
         _adjustments["maghrib"].Text = settings.MaghribAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
         _adjustments["isha"].Text = settings.IshaAdjustmentMinutes.ToString(CultureInfo.InvariantCulture);
+        SetFixedTime("Fajr", settings.FixedTimes.Fajr);
+        SetFixedTime("Dhuhr", settings.FixedTimes.Dhuhr);
+        SetFixedTime("Jumuah", settings.FixedTimes.Jumuah);
+        SetFixedTime("Asr", settings.FixedTimes.Asr);
+        SetFixedTime("Maghrib", settings.FixedTimes.Maghrib);
+        SetFixedTime("Isha", settings.FixedTimes.Isha);
 
         CustomFajrBox.Text = settings.CustomFajrAngle?.ToString("0.#", CultureInfo.InvariantCulture) ?? string.Empty;
         CustomIshaBox.Text = settings.CustomIshaAngle?.ToString("0.#", CultureInfo.InvariantCulture) ?? string.Empty;
@@ -406,6 +413,15 @@ public partial class SettingsView : UserControl, IPageView
             }
         }
 
+        foreach (var (name, box) in _fixedTimes)
+        {
+            if (!string.IsNullOrWhiteSpace(box.Text) && ReadFixedTime(name) is null)
+            {
+                error = $"Enter {name} as a 24-hour time, such as 13:30, or leave it blank.";
+                return false;
+            }
+        }
+
         if (!TryParseClock(QuietStartBox.Text, out _) || !TryParseClock(QuietEndBox.Text, out _))
         {
             error = "Quiet hours must use the 24-hour HH:mm format, for example 22:30.";
@@ -479,6 +495,11 @@ public partial class SettingsView : UserControl, IPageView
         settings.AsrAdjustmentMinutes = ReadInt(_adjustments["asr"], settings.AsrAdjustmentMinutes);
         settings.MaghribAdjustmentMinutes = ReadInt(_adjustments["maghrib"], settings.MaghribAdjustmentMinutes);
         settings.IshaAdjustmentMinutes = ReadInt(_adjustments["isha"], settings.IshaAdjustmentMinutes);
+        settings.FixedTimes = new FixedPrayerTimes
+        {
+            Fajr = ReadFixedTime("Fajr"), Dhuhr = ReadFixedTime("Dhuhr"), Jumuah = ReadFixedTime("Jumuah"),
+            Asr = ReadFixedTime("Asr"), Maghrib = ReadFixedTime("Maghrib"), Isha = ReadFixedTime("Isha")
+        };
 
         settings.CustomFajrAngle = ReadDoubleOrNull(CustomFajrBox.Text);
         settings.CustomIshaAngle = ReadDoubleOrNull(CustomIshaBox.Text);
@@ -729,7 +750,26 @@ public partial class SettingsView : UserControl, IPageView
             grid.Children.Add(plus);
             AdjustmentsPanel.Children.Add(grid);
         }
+
+        foreach (var name in new[] { "Fajr", "Dhuhr", "Jumuah", "Asr", "Maghrib", "Isha" })
+        {
+            var field = new StackPanel { Width = 94, Margin = new Thickness(0, 0, 12, 10) };
+            var box = new TextBox { MaxLength = 5, ToolTip = "24-hour time (HH:mm)" };
+            System.Windows.Automation.AutomationProperties.SetName(box, $"Fixed {name} time");
+            box.TextChanged += Control_Changed;
+            _fixedTimes[name] = box;
+            field.Children.Add(new TextBlock { Text = name, Style = (Style)FindResource("Caption") });
+            field.Children.Add(box);
+            FixedTimesPanel.Children.Add(field);
+        }
     }
+
+    private void SetFixedTime(string name, TimeOnly? time)
+        => _fixedTimes[name].Text = time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private TimeOnly? ReadFixedTime(string name)
+        => TimeOnly.TryParseExact(_fixedTimes[name].Text.Trim(), new[] { "H:mm", "HH:mm" },
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
 
     private void AdjustValue(TextBox box, int delta)
     {

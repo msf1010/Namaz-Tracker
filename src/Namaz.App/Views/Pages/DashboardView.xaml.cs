@@ -100,7 +100,7 @@ public partial class DashboardView : UserControl, IPageView
 
         GreetingText.Text = Greeting();
         _dateHeaderDay = today;
-        _dateHeaderMaghrib = times?.Maghrib;
+        _dateHeaderMaghrib = times?.FastingMaghrib;
         UpdateDateHeader(_services.Now);
         LocationText.Text = location?.DisplayName ?? "No location set";
 
@@ -135,9 +135,6 @@ public partial class DashboardView : UserControl, IPageView
         ProgressPercent.Text = $"{Math.Round(prayed * 100.0 / 5)}%";
         ProgressSummary.Text =
             $"{prayed} prayed · {pending + unknown} awaiting · {missed} missed{qazaText}";
-        ReminderSummary.Text = _services.Settings.RemindersPaused || !_services.Settings.RemindersEnabled
-            ? "Reminders are paused"
-            : $"Reminders active · every {_services.Settings.ReminderIntervalMinutes} min";
 
         ProgressSegments.ItemsSource = obligatory
             .OrderBy(r => r.Prayer)
@@ -184,7 +181,7 @@ public partial class DashboardView : UserControl, IPageView
         if (_dateHeaderDay != date)
         {
             _dateHeaderDay = date;
-            _dateHeaderMaghrib = _services.Schedule.Calculate(date)?.Maghrib;
+            _dateHeaderMaghrib = _services.Schedule.Calculate(date)?.FastingMaghrib;
         }
 
         var hijriReference = HijriDate.Adjust(HijriDate.ReferenceDate(date, now, _dateHeaderMaghrib),

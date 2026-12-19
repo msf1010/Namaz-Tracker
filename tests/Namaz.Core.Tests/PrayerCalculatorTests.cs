@@ -55,6 +55,28 @@ public class PrayerCalculatorTests
         Assert.Equal(baseline.Asr, adjusted.Asr);
     }
 
+    [Theory]
+    [InlineData(6, 1, 30)]
+    [InlineData(12, 4, 45)]
+    [InlineData(12, 5, 30)]
+    public void FixedTimesOverrideMinuteAdjustmentsAndAllowAFridayOverride(int month, int day, int minute)
+    {
+        var date = new DateOnly(2026, month, day);
+        var options = new CalculationOptions { DhuhrAdjustmentMinutes = 10 };
+        var calculated = PrayerCalculator.Calculate(date, Karachi, options);
+        var times = PrayerCalculator.Calculate(date, Karachi, options with
+        {
+            FixedTimes = new FixedPrayerTimes { Dhuhr = new TimeOnly(13, 30), Jumuah = new TimeOnly(13, 45),
+                Maghrib = new TimeOnly(19, 30) }
+        });
+
+        Assert.Equal(new TimeOnly(13, minute), TimeOnly.FromDateTime(times.Dhuhr.DateTime));
+        Assert.Equal(TimeSpan.FromHours(5), times.Dhuhr.Offset);
+        Assert.Equal(new TimeOnly(19, 30), TimeOnly.FromDateTime(times.Maghrib.DateTime));
+        Assert.Equal(calculated.Maghrib, times.FastingMaghrib);
+        Assert.Equal(calculated.Asr, times.Asr);
+    }
+
     [Fact]
     public void HanafiAsr_IsLaterThanShafiiAsr()
     {

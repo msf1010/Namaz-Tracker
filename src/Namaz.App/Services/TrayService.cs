@@ -85,8 +85,8 @@ public sealed class TrayService : IDisposable
                     continue;
                 }
 
-                ShowRamadanReminder("Fajr", times.Fajr, date, now, minutes);
-                ShowRamadanReminder("Iftar", times.Maghrib, date, now, minutes);
+                ShowRamadanReminder("Fajr", times.FastingFajr, date, now, minutes);
+                ShowRamadanReminder("Iftar", times.FastingMaghrib, date, now, minutes);
             }
         }
         catch (Exception ex)

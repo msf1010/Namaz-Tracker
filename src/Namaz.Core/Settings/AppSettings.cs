@@ -65,6 +65,7 @@ public sealed class AppSettings
     public int AsrAdjustmentMinutes { get; set; }
     public int MaghribAdjustmentMinutes { get; set; }
     public int IshaAdjustmentMinutes { get; set; }
+    public FixedPrayerTimes FixedTimes { get; set; } = new();
 
     // Reminders
     public bool RemindersEnabled { get; set; } = true;
@@ -144,7 +145,8 @@ public sealed class AppSettings
         JumuahAdjustmentMinutes = JumuahAdjustmentMinutes,
         AsrAdjustmentMinutes = AsrAdjustmentMinutes,
         MaghribAdjustmentMinutes = MaghribAdjustmentMinutes,
-        IshaAdjustmentMinutes = IshaAdjustmentMinutes
+        IshaAdjustmentMinutes = IshaAdjustmentMinutes,
+        FixedTimes = FixedTimes
     };
 
     public Reminders.ReminderPolicy ToReminderPolicy() => new()
@@ -195,6 +197,7 @@ public sealed class AppSettings
         AsrAdjustmentMinutes = Math.Clamp(AsrAdjustmentMinutes, -120, 120);
         MaghribAdjustmentMinutes = Math.Clamp(MaghribAdjustmentMinutes, -120, 120);
         IshaAdjustmentMinutes = Math.Clamp(IshaAdjustmentMinutes, -120, 120);
+        FixedTimes ??= new();
 
         if (CustomFajrAngle is < 0 or > 30) CustomFajrAngle = null;
         if (CustomIshaAngle is < 0 or > 30) CustomIshaAngle = null;
