@@ -8,8 +8,7 @@ using Forms = System.Windows.Forms;
 namespace Namaz.App.Infrastructure;
 
 /// <summary>
-/// A non-activating overlay that consumes clicks outside the reminder. The reminder monitor
-/// is dimmed while the other monitors have a nearly transparent input shield.
+/// A non-activating overlay that dims a monitor and consumes clicks outside the reminder.
 /// </summary>
 public sealed class DimOverlay : Window
 {
@@ -43,8 +42,8 @@ public sealed class DimOverlay : Window
         Height = 1;
     }
 
-    /// <summary>Shows the veil on the screen and lifts <paramref name="popup"/> above it.
-    /// The veil closes itself when the popup closes.</summary>
+    /// <summary>Dims every monitor and lifts <paramref name="popup"/> above its veil.
+    /// The veils close when the popup closes.</summary>
     public static void ShowBehind(Window popup, Forms.Screen screen, bool topmost)
     {
         var overlays = new List<DimOverlay>();
@@ -60,9 +59,10 @@ public sealed class DimOverlay : Window
                 {
                     // An owned window stays above its owner even if Windows raises the veil.
                     popup.Owner = overlay;
-                    overlay.BeginAnimation(OpacityProperty,
-                        new DoubleAnimation(ShieldOpacity, DimOpacity, TimeSpan.FromMilliseconds(220)));
                 }
+
+                overlay.BeginAnimation(OpacityProperty,
+                    new DoubleAnimation(ShieldOpacity, DimOpacity, TimeSpan.FromMilliseconds(220)));
             }
 
             var popupHandle = new WindowInteropHelper(popup).Handle;

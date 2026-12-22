@@ -12,7 +12,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock x:Name="GreetingText" Style="{StaticResource H1}" Text="Assalamu alaikum"/>
+                    <TextBlock x:Name="GreetingText" Style="{StaticResource H1}" Text="Assalamu Alaikum"/>
                     <TextBlock Style="{StaticResource Muted}" Margin="2,5,0,0" TextWrapping="Wrap"><Run x:Name="DateText"/><Run Text=" · "/><Run x:Name="LocationText"/></TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

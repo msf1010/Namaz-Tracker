@@ -202,10 +202,10 @@ public partial class DashboardView : UserControl, IPageView
         var hour = TimeZoneInfo.ConvertTime(_services.Now, _services.Schedule.Zone).Hour;
         return hour switch
         {
-            >= 4 and < 12 => "Assalamu alaikum · good morning",
-            >= 12 and < 17 => "Assalamu alaikum · good afternoon",
-            >= 17 and < 22 => "Assalamu alaikum · good evening",
-            _ => "Assalamu alaikum"
+            >= 4 and < 12 => "Assalamu Alaikum · Good Morning",
+            >= 12 and < 17 => "Assalamu Alaikum · Good Afternoon",
+            >= 17 and < 22 => "Assalamu Alaikum · Good Evening",
+            _ => "Assalamu Alaikum"
         };
     }
 
