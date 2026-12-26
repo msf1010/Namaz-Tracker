@@ -46,9 +46,8 @@ These five rules shaped every screen and every line of the engine:
    and calculation method it was created with. Moving city or changing the method only
    recalculates prayers that have not happened yet; yesterday's rows keep their original times
    and location.
-3. **Recovery instead of guilt.** When the PC was off, the app calculates the prayers that fell
-   inside the downtime and offers them on a "Welcome back" screen — one decision per prayer,
-   nothing auto-filled.
+3. **Recovery instead of guilt.** The dashboard lists unresolved prayers after downtime.
+   You can update them individually or in bulk while reminders run.
 4. **Everything is local.** SQLite in `%LOCALAPPDATA%\Namaz`. Calculation, reminders,
    recovery, statistics, backup, export/import and the integrity check all work offline. The
    only optional network call is an IP-based location lookup that you actively trigger.
@@ -234,12 +233,13 @@ offlineStart = lastHeartbeat − 30 min (crash guard)
 cutoff       = max(offlineStart, now − 7 days)
 ```
 
-Every obligatory occurrence scheduled inside `[cutoff, now]` that is still unresolved is
-offered on the Welcome-back screen, oldest first. The screen marks each one *Prayed*, *Missed*
-or *Qaza* — individually or in bulk — and nothing is assumed. Days outside the window remain
-visible in History without popping up on every launch. Tahajjud is excluded by design.
+At startup the app fills missing schedules from the cutoff date through today and starts
+reminders. **Prayers awaiting an update** on the dashboard lists unresolved obligatory prayers
+from the past 30 days and today's closed prayer windows. You can mark them *Prayed*, *Missed*
+or *Qaza* individually or in bulk. Older records are available in History.
 
-The window is shown before the reminder timer starts, so a due reminder can never cover it.
+The Qaza tracker records when you make up a prayer and lets you undo that completion.
+The original Qaza status and streak calculation stay intact.
 
 ---
 
@@ -450,7 +450,7 @@ src/Namaz.App/
   Views/ShellWindow            Custom caption, navigation
   Views/Pages/                 Dashboard, History, Statistics, Settings
   Views/ReminderPopup          The reminder card
-  Views/RecoveryWindow         Welcome-back screen
+  Views/Pages/QazaView         Qaza tracker and completion dates
   Views/Dialogs/               Prayer editor, find records, location picker
   Services/                    ReminderHost, tray, location, theme, startup
   Infrastructure/ScreenTargets Monitor names, labels and physical-pixel window placement

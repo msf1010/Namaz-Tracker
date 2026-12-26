@@ -174,18 +174,8 @@ public partial class App : Application
             _tray.ShowStartupNotification();
         }
 
-        // Anything that was scheduled while Windows was off is offered to the user before the
-        // reminder engine starts, so the recovery dialog is never covered by a popup.
-        var recoverable = _services.PrepareRecovery();
-        if (recoverable.Count > 0)
-        {
-            var recovery = new RecoveryWindow(_services, recoverable)
-            {
-                Owner = _shell.IsVisible ? _shell : null
-            };
-            recovery.ShowDialog();
-        }
-
+        // Recover the schedule before evaluating reminders. Review happens on the dashboard.
+        _services.PrepareRecovery();
         await _services.StartRemindersAsync();
         _ = _services.RunScheduledBackupAsync();
         _ = RefreshAutomaticLocationAsync();

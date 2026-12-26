@@ -21,6 +21,7 @@ public partial class ShellWindow : Window
     private bool _hiding;
     private int _tickCount;
     private CurrentPrayerInfo? _current;
+    private DateTimeOffset? _nextPrayerTime;
 
     public ShellWindow(AppServices services)
     {
@@ -135,6 +136,9 @@ public partial class ShellWindow : Window
             case "statistics":
                 NavStatistics.IsChecked = true;
                 break;
+            case "qaza":
+                NavQaza.IsChecked = true;
+                break;
             case "islamic-calendar":
                 NavIslamicCalendar.IsChecked = true;
                 break;
@@ -192,7 +196,8 @@ public partial class ShellWindow : Window
             page = key switch
             {
                 "history" => new HistoryView(_services, this),
-                "statistics" => new StatisticsView(_services),
+                "statistics" => new StatisticsView(_services, this),
+                "qaza" => new QazaView(_services, this),
                 "islamic-calendar" => new IslamicCalendarView(_services, this),
                 "settings" => new SettingsView(_services, this),
                 _ => (UserControl)new DashboardView(_services, this)
@@ -200,7 +205,7 @@ public partial class ShellWindow : Window
             _pages[key] = page;
         }
 
-        PageHost.Margin = page is DashboardView or StatisticsView or IslamicCalendarView
+        PageHost.Margin = page is DashboardView or StatisticsView or IslamicCalendarView or QazaView
             ? new Thickness(0) : new Thickness(28, 20, 28, 0);
         PageHost.Content = page;
         WindowMotion.FadeIn(PageHost, 0, 160);
@@ -208,6 +213,7 @@ public partial class ShellWindow : Window
         {
             "history" => "Prayer history",
             "statistics" => "Statistics",
+            "qaza" => "Qaza tracker",
             "islamic-calendar" => "Islamic Calendar",
             "settings" => "Settings",
             _ => "Dashboard"
@@ -222,6 +228,13 @@ public partial class ShellWindow : Window
     private void UpdateSidebar()
     {
         var next = _services.Schedule.NextPrayer;
+        var prayerBecameDue = _nextPrayerTime <= _services.Now;
+        _nextPrayerTime = next?.Time;
+        if (prayerBecameDue && PageHost.Content is HistoryView or StatisticsView or QazaView)
+        {
+            ((IPageView)PageHost.Content).Refresh();
+        }
+
         _current = _services.Schedule.CurrentUnrecordedPrayer();
         NextPrayerProgress.SetResourceReference(Control.ForegroundProperty, _current is null ? "Accent" : "Danger");
 

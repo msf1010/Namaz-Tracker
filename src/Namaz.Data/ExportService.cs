@@ -18,7 +18,7 @@ public sealed class ExportService
         builder.AppendLine(
             "date,prayer,status,scheduled_local,scheduled_utc,utc_offset_minutes,timezone," +
             "city,region,country,country_code,latitude,longitude,location_source,accuracy_meters," +
-            "calculation_method,asr_madhab,confirmed_utc,confirmation_source,retroactive,recovered,notes");
+            "calculation_method,asr_madhab,confirmed_utc,confirmation_source,retroactive,recovered,notes,made_up_utc");
 
         foreach (var o in rows)
         {
@@ -44,7 +44,8 @@ public sealed class ExportService
                 Csv(o.ConfirmationSource.ToString()),
                 Csv(o.IsRetroactive ? "true" : "false"),
                 Csv(o.IsRecovered ? "true" : "false"),
-                Csv(o.Notes ?? string.Empty));
+                Csv(o.Notes ?? string.Empty),
+                Csv(DbConvert.Iso(o.MadeUpAt) ?? string.Empty));
             builder.AppendLine();
         }
 
@@ -83,6 +84,7 @@ public sealed class ExportService
                 calculationMethod = o.CalculationMethodId,
                 asrMadhab = o.Madhab.ToString(),
                 confirmedUtc = o.ConfirmedAt?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                madeUpUtc = DbConvert.Iso(o.MadeUpAt),
                 confirmationSource = o.ConfirmationSource.ToString(),
                 retroactive = o.IsRetroactive,
                 recovered = o.IsRecovered,

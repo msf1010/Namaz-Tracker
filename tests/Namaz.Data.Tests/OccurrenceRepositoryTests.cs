@@ -11,6 +11,39 @@ public sealed class OccurrenceRepositoryTests
     private static readonly DateOnly Day = new(2026, 6, 1);
 
     [Fact]
+    public void QazaCompletionSurvivesMigrationAndPreservesOriginalRecord()
+    {
+        using var fixture = new TestDatabase();
+        var prayer = TestDatabase.Occurrence(Day, Prayer.Dhuhr,
+            new DateTimeOffset(2026, 6, 1, 13, 30, 0, TimeSpan.FromHours(5)));
+        fixture.Occurrences.InsertMissing(new[] { prayer });
+        fixture.Occurrences.UpdateStatus(prayer.Id, PrayerStatus.Qaza, ConfirmationSource.Manual,
+            null, true, "Original note", updateNotes: true);
+        using (var connection = fixture.Database.OpenConnection())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "ALTER TABLE occurrences DROP COLUMN made_up_utc; PRAGMA user_version = 1;";
+            command.ExecuteNonQuery();
+        }
+
+        fixture.Database.Initialize();
+        Assert.Null(Assert.Single(fixture.Occurrences.GetQaza()).MadeUpAt);
+        var madeUp = prayer.Scheduled.AddDays(2);
+        Assert.True(fixture.Occurrences.SetMadeUpAt(prayer.Id, madeUp));
+        var stored = Assert.Single(fixture.Occurrences.GetQaza());
+        Assert.Equal(madeUp, stored.MadeUpAt);
+        Assert.Equal(PrayerStatus.Qaza, stored.Status);
+        Assert.Equal("Original note", stored.Notes);
+        Assert.True(fixture.Occurrences.SetMadeUpAt(prayer.Id, null));
+        Assert.Null(Assert.Single(fixture.Occurrences.GetQaza()).MadeUpAt);
+
+        fixture.Occurrences.SetMadeUpAt(prayer.Id, madeUp);
+        fixture.Occurrences.UpdateStatus(prayer.Id, PrayerStatus.Prayed, ConfirmationSource.Manual, madeUp, true);
+        Assert.Null(fixture.Occurrences.GetByPrayerDate(Day, Prayer.Dhuhr)!.MadeUpAt);
+        Assert.False(fixture.Occurrences.SetMadeUpAt(prayer.Id, madeUp));
+    }
+
+    [Fact]
     public void BulkStatusUpdatesOnlyDueUnresolvedRecordsAndPreservesNotes()
     {
         using var fixture = new TestDatabase();

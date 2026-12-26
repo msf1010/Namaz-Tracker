@@ -43,6 +43,7 @@ public partial class DashboardView : UserControl, IPageView
         if (_prayerCountdownEndsAt <= now)
         {
             RefreshPrayerCard();
+            UpdateAttention();
         }
 
         if (_prayerCountdownEndsAt is not { } endsAt)
@@ -123,24 +124,42 @@ public partial class DashboardView : UserControl, IPageView
         RefreshPrayerCard();
         UpdateCountdown();
 
+        UpdateAttention();
+
+        var method = CalculationMethodCatalog.Get(_services.Settings.CalculationMethodId);
+        var madhab = _services.Settings.AsrMadhab == AsrMadhab.Hanafi ? "Hanafi" : "Shafi'i / standard";
+        var highLatitude = times!.HighLatitudeAdjusted
+            ? " · high-latitude adjustment applied"
+            : times.ExtremeLatitudeEstimated
+                ? " · extreme latitude: estimated schedule"
+                : string.Empty;
+        CalculationNote.Text =
+            $"Calculated locally with {method.Name} · {madhab} · {location!.DisplayName} · {location.CoordinatesText}{highLatitude}";
+    }
+
+    private void UpdateProgress(IReadOnlyList<PrayerOccurrence> records, DateTimeOffset now)
+    {
         var obligatory = records.Where(r => r.Prayer.IsObligatory()).ToList();
         var prayed = obligatory.Count(r => r.Status == PrayerStatus.Prayed);
         var missed = obligatory.Count(r => r.Status == PrayerStatus.Missed);
         var qaza = obligatory.Count(r => r.Status == PrayerStatus.Qaza);
-        var pending = obligatory.Count(r => r.Status == PrayerStatus.Pending);
-        var unknown = obligatory.Count(r => r.Status == PrayerStatus.Unknown);
+        var awaiting = obligatory.Count(r => r.IsUnresolved && r.Scheduled <= now);
+        var upcoming = obligatory.Count(r => r.IsUnresolved && r.Scheduled > now);
         var qazaText = qaza > 0 ? $" · {qaza} qaza" : string.Empty;
 
         ProgressCount.Text = $"{prayed} of 5";
         ProgressPercent.Text = $"{Math.Round(prayed * 100.0 / 5)}%";
         ProgressSummary.Text =
-            $"{prayed} prayed · {pending + unknown} awaiting · {missed} missed{qazaText}";
+            $"{prayed} prayed · {awaiting} awaiting · {upcoming} upcoming · {missed} missed{qazaText}";
 
         ProgressSegments.ItemsSource = obligatory
             .OrderBy(r => r.Prayer)
             .Select(r => new SegmentVm(FillFor(r)))
             .ToList();
+    }
 
+    private void UpdateAttention()
+    {
         var selected = AttentionItems.Where(item => item.IsSelected).Select(item => item.Occurrence.Id).ToHashSet();
         var attention = _services.UnresolvedForAttention();
         if (attention.Count > 0)
@@ -155,20 +174,11 @@ public partial class DashboardView : UserControl, IPageView
             AttentionCard.Visibility = Visibility.Collapsed;
             AttentionList.ItemsSource = null;
         }
-
-        var method = CalculationMethodCatalog.Get(_services.Settings.CalculationMethodId);
-        var madhab = _services.Settings.AsrMadhab == AsrMadhab.Hanafi ? "Hanafi" : "Shafi'i / standard";
-        var highLatitude = times!.HighLatitudeAdjusted
-            ? " · high-latitude adjustment applied"
-            : times.ExtremeLatitudeEstimated
-                ? " · extreme latitude: estimated schedule"
-                : string.Empty;
-        CalculationNote.Text =
-            $"Calculated locally with {method.Name} · Asr {madhab} · {location!.DisplayName} · {location.CoordinatesText}{highLatitude}";
     }
 
     private void UpdatePrayerCards(IReadOnlyList<PrayerOccurrence> records, DateTimeOffset now)
     {
+        UpdateProgress(records, now);
         _nextPrayerCardDue = records.Where(record => record.Scheduled > now)
             .Select(record => (DateTimeOffset?)record.Scheduled).Min();
         PrayerCards.ItemsSource = records.OrderBy(record => record.Prayer.DisplayOrder())
@@ -403,6 +413,8 @@ public partial class DashboardView : UserControl, IPageView
                     "Confirmed " + PrayerScheduleService.FormatTime(
                         confirmed.ToOffset(occurrence.Scheduled.Offset), services.Settings.ClockFormat),
                 PrayerStatus.Missed => "Marked as missed",
+                PrayerStatus.Qaza when occurrence.MadeUpAt is { } madeUp =>
+                    $"Made up on {TimeZoneInfo.ConvertTime(madeUp, services.Schedule.Zone):d MMM yyyy}",
                 PrayerStatus.Qaza => "Will be made up later",
                 PrayerStatus.Pending => "Not yet prayed",
                 _ => occurrence.Scheduled <= now ? "Awaiting your update" : "Not due yet"

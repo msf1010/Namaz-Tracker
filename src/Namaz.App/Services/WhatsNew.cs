@@ -15,6 +15,13 @@ public static class WhatsNew
     // Keep each note to one short line, written for the person using the app.
     private static readonly Dictionary<string, string[]> Notes = new()
     {
+        ["1.2.7"] = new[]
+        {
+            "Reminders start right away. Review overdue prayers on the dashboard, individually or in bulk.",
+            "Upcoming prayers appear separately. Statistics count only prayers already due, and History offers recording options when each prayer is due.",
+            "Use the Qaza tracker to mark a prayer as made up or undo it. Namaz saves the date and keeps your original Qaza entry and streak.",
+            "Select a day in the 12-week Statistics grid to open its prayer history. The grid now shows months and weekdays."
+        },
         ["1.2.5"] = new[]
         {
             "Set fixed local prayer times, including a separate Friday Jumuah time, under Settings → Calculation.",

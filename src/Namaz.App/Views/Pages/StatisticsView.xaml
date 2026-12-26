@@ -107,9 +107,9 @@
                         <TextBlock x:Name="HeatmapSummary" Style="{StaticResource Caption}"
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="Each square is one day. Full days are days with all five prayers confirmed as prayed."
+                    <TextBlock Text="Select a day to open its prayer history. Full days have all five prayers confirmed as prayed."
                                Style="{StaticResource Muted}" Margin="0,3,0,14"/>
-                    <Grid x:Name="HeatmapGrid" Height="128"/>
+                    <Grid x:Name="HeatmapGrid" Height="186"/>
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <TextBlock Text="No records" Style="{StaticResource Caption}"/>
                         <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource SurfaceSunken}"

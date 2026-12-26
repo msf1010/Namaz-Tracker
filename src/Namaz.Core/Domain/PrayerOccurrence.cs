@@ -25,6 +25,7 @@ public sealed class PrayerOccurrence
     public AsrMadhab Madhab { get; set; }
     public PrayerStatus Status { get; set; } = PrayerStatus.Unknown;
     public DateTimeOffset? ConfirmedAt { get; set; }
+    public DateTimeOffset? MadeUpAt { get; set; }
     public ConfirmationSource ConfirmationSource { get; set; } = ConfirmationSource.None;
     public bool IsRetroactive { get; set; }
     public bool IsRecovered { get; set; }

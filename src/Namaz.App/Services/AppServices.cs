@@ -288,40 +288,31 @@ public sealed class AppServices : IDisposable
         RaiseStateChanged();
     }
 
-    public IReadOnlyList<PrayerOccurrence> PrepareRecovery()
+    public void PrepareRecovery()
     {
         var today = Schedule.TodayDate;
         var heartbeat = State.LastHeartbeat;
         if (heartbeat is null)
         {
             Schedule.EnsureDate(today);
-            return Array.Empty<PrayerOccurrence>();
+            return;
         }
 
         var start = RecoveryPlanner.RecoveryStartDate(heartbeat.Value, Now, Schedule.Zone);
 
         Schedule.EnsureWindow(start, today);
-        var candidates = Occurrences.GetRange(start, today);
-        var acknowledged = ReadAcknowledgedBacklog();
-        var recoverable = RecoveryPlanner.FindRecoverable(candidates, heartbeat, Now)
-            .Where(prayer => !acknowledged.Contains(prayer.Id)).ToList();
-        if (recoverable.Count > 0)
-        {
-            State.LastRecoveryNotice = Now;
-            Logger.Info($"Recovery screen prepared with {recoverable.Count} unresolved prayer(s).");
-        }
-
-        return recoverable;
     }
 
     public IReadOnlyList<PrayerOccurrence> UnresolvedForAttention()
     {
         var today = Schedule.TodayDate;
         var acknowledged = ReadAcknowledgedBacklog();
-        return Occurrences.GetUnresolved(today.AddDays(-30), today.AddDays(-1))
+        var now = Now;
+        return Occurrences.GetUnresolved(today.AddDays(-30), today)
             .Where(o => o.Prayer.IsObligatory())
             .Where(o => !acknowledged.Contains(o.Id))
-            .Where(o => o.Scheduled <= Now)
+            .Where(o => o.Scheduled <= now)
+            .Where(o => o.LocalDate < today || Schedule.WindowEndsAt(o) <= now)
             .OrderByDescending(o => o.LocalDate)
             .ThenBy(o => o.Prayer)
             .ToList();

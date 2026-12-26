@@ -114,6 +114,7 @@ public sealed class ImportService
                 Method = Get(cells, "calculation_method"),
                 Madhab = Enum.TryParse<AsrMadhab>(Get(cells, "asr_madhab"), true, out var madhab) ? madhab : AsrMadhab.Shafii,
                 ConfirmedUtc = Get(cells, "confirmed_utc"),
+                MadeUpUtc = Get(cells, "made_up_utc"),
                 Notes = Get(cells, "notes")
             });
         }
@@ -152,7 +153,7 @@ public sealed class ImportService
                         row.ConfirmedAt ?? now,
                         retroactive: true,
                         row.Notes,
-                        updateNotes: !string.IsNullOrWhiteSpace(row.Notes));
+                        updateNotes: !string.IsNullOrWhiteSpace(row.Notes), madeUpAt: row.MadeUpAt);
                 }
 
                 inserted++;
@@ -172,7 +173,7 @@ public sealed class ImportService
                 row.ConfirmedAt ?? now,
                 retroactive: true,
                 row.Notes,
-                updateNotes: !string.IsNullOrWhiteSpace(row.Notes));
+                updateNotes: !string.IsNullOrWhiteSpace(row.Notes), madeUpAt: row.MadeUpAt);
             updated++;
         }
 
@@ -276,6 +277,7 @@ public sealed class ImportService
             Method = Text("calculationMethod"),
             Madhab = Enum.TryParse<AsrMadhab>(Text("asrMadhab"), true, out var madhab) ? madhab : AsrMadhab.Shafii,
             ConfirmedUtc = Text("confirmedUtc"),
+            MadeUpUtc = Text("madeUpUtc"),
             Notes = Text("notes")
         };
     }
@@ -300,6 +302,9 @@ public sealed class ImportService
         public DateTimeOffset? ConfirmedAt => DateTimeOffset.TryParse(ConfirmedUtc, CultureInfo.InvariantCulture,
             DateTimeStyles.RoundtripKind, out var value) ? value.ToUniversalTime() : null;
         public string? ConfirmedUtc { get; init; }
+        public string? MadeUpUtc { get; init; }
+        public DateTimeOffset? MadeUpAt => DateTimeOffset.TryParse(MadeUpUtc, CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind, out var value) ? value.ToUniversalTime() : null;
         public string? Notes { get; init; }
     }
 

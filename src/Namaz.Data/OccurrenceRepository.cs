@@ -14,7 +14,7 @@ public sealed class OccurrenceRepository : IReminderStore
         id, local_date, prayer, scheduled_utc, scheduled_local_text, scheduled_offset_minutes,
         timezone_id, city, region, country, country_code, latitude, longitude, location_source,
         accuracy_meters, calc_method, asr_madhab, status, confirmed_utc, confirmation_source,
-        is_retroactive, is_recovered, notes, created_utc, updated_utc
+        is_retroactive, is_recovered, notes, created_utc, updated_utc, made_up_utc
         """;
 
     /// <summary>Inserts only missing (date, prayer) rows. Existing schedule snapshots are never
@@ -34,12 +34,12 @@ public sealed class OccurrenceRepository : IReminderStore
                     local_date, prayer, scheduled_utc, scheduled_local_text, scheduled_offset_minutes,
                     timezone_id, city, region, country, country_code, latitude, longitude,
                     location_source, accuracy_meters, calc_method, asr_madhab, status, confirmed_utc,
-                    confirmation_source, is_retroactive, is_recovered, notes, created_utc, updated_utc)
+                    confirmation_source, is_retroactive, is_recovered, notes, created_utc, updated_utc, made_up_utc)
                 VALUES (
                     $date, $prayer, $scheduledUtc, $scheduledLocal, $offset,
                     $tz, $city, $region, $country, $countryCode, $lat, $lon,
                     $locSource, $accuracy, $method, $madhab, $status, $confirmed,
-                    $confirmationSource, $retroactive, $recovered, $notes, $created, $updated);
+                    $confirmationSource, $retroactive, $recovered, $notes, $created, $updated, $madeUp);
                 """;
             AddOccurrenceParameters(command, occurrence);
             var rows = command.ExecuteNonQuery();
@@ -99,6 +99,33 @@ public sealed class OccurrenceRepository : IReminderStore
         return ReadAll(command);
     }
 
+    public IReadOnlyList<PrayerOccurrence> GetQaza()
+    {
+        using var connection = _database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT {SelectColumns} FROM occurrences
+            WHERE status = $qaza ORDER BY local_date, prayer;
+            """;
+        command.Parameters.AddWithValue("$qaza", (int)PrayerStatus.Qaza);
+        return ReadAll(command);
+    }
+
+    public bool SetMadeUpAt(long occurrenceId, DateTimeOffset? madeUpAt)
+    {
+        using var connection = _database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE occurrences SET made_up_utc = $madeUp, updated_utc = $updated
+            WHERE id = $id AND status = $qaza AND made_up_utc IS NOT $madeUp;
+            """;
+        command.Parameters.AddWithValue("$id", occurrenceId);
+        command.Parameters.AddWithValue("$qaza", (int)PrayerStatus.Qaza);
+        command.Parameters.AddWithValue("$madeUp", (object?)DbConvert.Iso(madeUpAt) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$updated", DbConvert.Iso(DateTimeOffset.UtcNow));
+        return command.ExecuteNonQuery() > 0;
+    }
+
     public IReadOnlyList<PrayerOccurrence> GetUnresolved(DateOnly from, DateOnly to)
     {
         using var connection = _database.OpenConnection();
@@ -144,13 +171,15 @@ public sealed class OccurrenceRepository : IReminderStore
         DateTimeOffset? confirmedAt,
         bool retroactive,
         string? notes = null,
-        bool updateNotes = false)
+        bool updateNotes = false,
+        DateTimeOffset? madeUpAt = null)
     {
         using var connection = _database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE occurrences SET
                 status = $status,
+                made_up_utc = CASE WHEN $status = $qaza THEN COALESCE($madeUp, made_up_utc) ELSE NULL END,
                 confirmed_utc = $confirmed,
                 confirmation_source = $source,
                 is_retroactive = $retroactive,
@@ -159,6 +188,8 @@ public sealed class OccurrenceRepository : IReminderStore
             WHERE id = $id;
             """;
         command.Parameters.AddWithValue("$status", (int)status);
+        command.Parameters.AddWithValue("$qaza", (int)PrayerStatus.Qaza);
+        command.Parameters.AddWithValue("$madeUp", (object?)DbConvert.Iso(madeUpAt) ?? DBNull.Value);
         command.Parameters.AddWithValue("$confirmed", (object?)DbConvert.Iso(confirmedAt) ?? DBNull.Value);
         command.Parameters.AddWithValue("$source", (int)source);
         command.Parameters.AddWithValue("$retroactive", retroactive ? 1 : 0);
@@ -416,6 +447,8 @@ public sealed class OccurrenceRepository : IReminderStore
         command.Parameters.AddWithValue("$notes", (object?)occurrence.Notes ?? DBNull.Value);
         command.Parameters.AddWithValue("$created", DbConvert.Iso(occurrence.CreatedAt));
         command.Parameters.AddWithValue("$updated", DbConvert.Iso(occurrence.UpdatedAt));
+        command.Parameters.AddWithValue("$madeUp", occurrence.Status == PrayerStatus.Qaza
+            ? (object?)DbConvert.Iso(occurrence.MadeUpAt) ?? DBNull.Value : DBNull.Value);
     }
 
     private static IReadOnlyList<PrayerOccurrence> ReadAll(SqliteCommand command)
@@ -482,7 +515,8 @@ public sealed class OccurrenceRepository : IReminderStore
             IsRecovered = reader.GetInt32(21) != 0,
             Notes = reader.IsDBNull(22) ? null : reader.GetString(22),
             CreatedAt = DbConvert.ParseInstant(reader.GetString(23)),
-            UpdatedAt = DbConvert.ParseInstant(reader.GetString(24))
+            UpdatedAt = DbConvert.ParseInstant(reader.GetString(24)),
+            MadeUpAt = reader.IsDBNull(25) ? null : DbConvert.ParseInstant(reader.GetString(25))
         };
     }
 

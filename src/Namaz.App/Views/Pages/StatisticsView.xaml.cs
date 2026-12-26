@@ -12,12 +12,14 @@ namespace Namaz.App.Views.Pages;
 public partial class StatisticsView : UserControl, IPageView
 {
     private readonly AppServices _services;
+    private readonly ShellWindow _shell;
     private string _range = "30";
     private bool _ready;
 
-    public StatisticsView(AppServices services)
+    public StatisticsView(AppServices services, ShellWindow shell)
     {
         _services = services;
+        _shell = shell;
         InitializeComponent();
 
         ThemeManager.ThemeApplied += (_, _) => Refresh();
@@ -35,7 +37,8 @@ public partial class StatisticsView : UserControl, IPageView
         var today = _services.Schedule.TodayDate;
         var (from, to) = ResolveRange(today);
 
-        var records = _services.Occurrences.GetRange(from, to);
+        var now = _services.Now;
+        var records = _services.Occurrences.GetRange(from, to).Where(record => record.Scheduled <= now);
         var filter = new StatisticsFilter(from, to);
         var stats = PrayerStatistics.Calculate(records, filter, today);
 
@@ -48,7 +51,7 @@ public partial class StatisticsView : UserControl, IPageView
         UpdateMetrics(stats);
         BuildBreakdown(stats);
         BuildRecorded(stats);
-        BuildHeatmap(today);
+        BuildHeatmap(today, now);
     }
 
     private (DateOnly From, DateOnly To) ResolveRange(DateOnly today)
@@ -173,7 +176,7 @@ public partial class StatisticsView : UserControl, IPageView
 
         AddRecordedRow("Prayed", overall.Prayed, "Success");
         AddRecordedRow("Missed", overall.Missed, "Danger");
-        AddRecordedRow("Qaza (to make up)", overall.Qaza, "Qaza");
+        AddRecordedRow("Qaza", overall.Qaza, "Qaza");
         AddRecordedRow("Not recorded", overall.Unknown, "Unknown");
         AddRecordedRow("Awaiting confirmation", overall.Pending, "Warning");
 
@@ -237,7 +240,7 @@ public partial class StatisticsView : UserControl, IPageView
         RecordedStack.Children.Add(grid);
     }
 
-    private void BuildHeatmap(DateOnly today)
+    private void BuildHeatmap(DateOnly today, DateTimeOffset now)
     {
         HeatmapGrid.Children.Clear();
         HeatmapGrid.ColumnDefinitions.Clear();
@@ -247,14 +250,30 @@ public partial class StatisticsView : UserControl, IPageView
         var start = thisMonday.AddDays(-77);
         var end = thisMonday.AddDays(6);
 
+        HeatmapGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        HeatmapGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (var i = 0; i < 12; i++)
         {
             HeatmapGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            var monday = start.AddDays(i * 7);
+            if (i == 0 || monday.Month != monday.AddDays(-7).Month)
+            {
+                var month = new TextBlock { Text = monday.ToString("MMM"), Style = (Style)FindResource("Caption") };
+                Grid.SetColumn(month, i + 1);
+                HeatmapGrid.Children.Add(month);
+            }
         }
 
         for (var i = 0; i < 7; i++)
         {
             HeatmapGrid.RowDefinitions.Add(new RowDefinition());
+            var weekday = new TextBlock
+            {
+                Text = start.AddDays(i).ToString("ddd"), Style = (Style)FindResource("Caption"),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0)
+            };
+            Grid.SetRow(weekday, i + 1);
+            HeatmapGrid.Children.Add(weekday);
         }
 
         var byDate = _services.Occurrences.GetRange(start, end)
@@ -268,15 +287,29 @@ public partial class StatisticsView : UserControl, IPageView
             for (var day = 0; day < 7; day++)
             {
                 var date = start.AddDays(week * 7 + day);
-                var cell = BuildHeatmapCell(date, today, byDate.TryGetValue(date, out var records) ? records : null);
+                var cell = BuildHeatmapCell(date, today, now, byDate.TryGetValue(date, out var records) ? records : null);
                 if (records is { Count: 5 } && records.All(r => r.Status == PrayerStatus.Prayed))
                 {
                     fullDays++;
                 }
 
-                Grid.SetColumn(cell, week);
-                Grid.SetRow(cell, day);
-                HeatmapGrid.Children.Add(cell);
+                UIElement item = cell;
+                if (date <= today)
+                {
+                    var button = new Button
+                    {
+                        Content = cell, ToolTip = cell.ToolTip, Background = Brushes.Transparent,
+                        BorderThickness = new Thickness(0), Padding = new Thickness(0),
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                        VerticalContentAlignment = VerticalAlignment.Stretch
+                    };
+                    System.Windows.Automation.AutomationProperties.SetName(button, $"Open prayer history for {cell.ToolTip}");
+                    button.Click += (_, _) => _shell.OpenHistoryDate(date);
+                    item = button;
+                }
+                Grid.SetColumn(item, week + 1);
+                Grid.SetRow(item, day + 1);
+                HeatmapGrid.Children.Add(item);
             }
         }
 
@@ -285,7 +318,7 @@ public partial class StatisticsView : UserControl, IPageView
             : $"{fullDays} full day{(fullDays == 1 ? string.Empty : "s")} in this window";
     }
 
-    private Border BuildHeatmapCell(DateOnly date, DateOnly today, IReadOnlyList<PrayerOccurrence>? records)
+    private Border BuildHeatmapCell(DateOnly date, DateOnly today, DateTimeOffset now, IReadOnlyList<PrayerOccurrence>? records)
     {
         var cell = new Border
         {
@@ -312,7 +345,8 @@ public partial class StatisticsView : UserControl, IPageView
         var prayed = records.Count(r => r.Status == PrayerStatus.Prayed);
         var missed = records.Count(r => r.Status == PrayerStatus.Missed);
         var qaza = records.Count(r => r.Status == PrayerStatus.Qaza);
-        var awaiting = records.Count(r => r.Status.IsUnresolved());
+        var awaiting = records.Count(r => r.IsUnresolved && r.Scheduled <= now);
+        var upcoming = records.Count(r => r.IsUnresolved && r.Scheduled > now);
 
         if (prayed == 5)
         {
@@ -342,7 +376,7 @@ public partial class StatisticsView : UserControl, IPageView
         }
 
         var qazaText = qaza > 0 ? $" · {qaza} qaza" : string.Empty;
-        cell.ToolTip = $"{date:ddd, d MMM yyyy} · {prayed} prayed · {missed} missed{qazaText} · {awaiting} unknown";
+        cell.ToolTip = $"{date:ddd, d MMM yyyy} · {prayed} prayed · {missed} missed{qazaText} · {awaiting} awaiting · {upcoming} upcoming";
         return cell;
     }
 

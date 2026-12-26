@@ -1,0 +1,39 @@
+<UserControl x:Class="Namaz.App.Views.Pages.QazaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,20,28,30">
+            <TextBlock Text="Qaza tracker" Style="{StaticResource H1}"/>
+            <TextBlock Text="Mark a prayer when you make it up. Its original Qaza entry and streak stay as recorded."
+                       Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,18"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                <RadioButton x:Name="Outstanding" GroupName="QazaFilter" Style="{StaticResource Segment}"
+                             Checked="Filter_Checked" IsChecked="True"/>
+                <RadioButton x:Name="Completed" GroupName="QazaFilter" Style="{StaticResource Segment}"
+                             Checked="Filter_Checked"/>
+            </StackPanel>
+            <TextBlock x:Name="EmptyText" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+            <ItemsControl x:Name="Prayers">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="History" Style="{StaticResource GhostButton}" Tag="{Binding}"
+                                            Click="History_Click" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding Action}" Style="{StaticResource PrimaryButton}"
+                                            Tag="{Binding}" Click="Update_Click"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource H3}"/>
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}"
+                                               TextWrapping="Wrap" Margin="0,4,8,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

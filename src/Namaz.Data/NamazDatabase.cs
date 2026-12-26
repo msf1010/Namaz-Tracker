@@ -4,7 +4,7 @@ namespace Namaz.Data;
 
 public sealed class NamazDatabase
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
 
     public NamazDatabase(string filePath)
     {
@@ -48,12 +48,18 @@ public sealed class NamazDatabase
         }
 
         var version = GetUserVersion(connection);
-        if (version == 0)
+        if (version < SchemaVersion)
         {
             using var transaction = connection.BeginTransaction();
             using var create = connection.CreateCommand();
             create.Transaction = transaction;
-            create.CommandText = SchemaV1;
+            if (version == 0)
+            {
+                create.CommandText = SchemaV1;
+                create.ExecuteNonQuery();
+            }
+
+            create.CommandText = "ALTER TABLE occurrences ADD COLUMN made_up_utc TEXT;";
             create.ExecuteNonQuery();
             create.CommandText = $"PRAGMA user_version = {SchemaVersion};";
             create.ExecuteNonQuery();

@@ -253,11 +253,12 @@ public partial class HistoryView : UserControl, IPageView
         var prayed = obligatory?.Count(r => r.Status == PrayerStatus.Prayed) ?? 0;
         var missed = obligatory?.Count(r => r.Status == PrayerStatus.Missed) ?? 0;
         var qaza = obligatory?.Count(r => r.Status == PrayerStatus.Qaza) ?? 0;
-        var awaiting = obligatory?.Count(r => r.Status.IsUnresolved()) ?? 0;
+        var awaiting = obligatory?.Count(r => r.IsUnresolved && r.Scheduled <= _services.Now) ?? 0;
+        var upcoming = obligatory?.Count(r => r.IsUnresolved && r.Scheduled > _services.Now) ?? 0;
         var qazaText = qaza > 0 ? $" · {qaza} qaza" : string.Empty;
         cell.ToolTip = records is null
             ? date.ToString("dddd, d MMMM yyyy") + " · no records"
-            : $"{date:dddd, d MMMM yyyy} · {prayed} prayed · {missed} missed{qazaText} · {awaiting} awaiting";
+            : $"{date:dddd, d MMMM yyyy} · {prayed} prayed · {missed} missed{qazaText} · {awaiting} awaiting · {upcoming} upcoming";
 
         if (records?.FirstOrDefault(r => r.Prayer == Prayer.Tahajjud) is { Status: PrayerStatus.Prayed })
         {
@@ -355,7 +356,7 @@ public partial class HistoryView : UserControl, IPageView
             Margin = new Thickness(2, 0, 2, 0),
             ToolTip = occurrence is null
                 ? label + " · not recorded"
-                : $"{label} · {occurrence.Status.ToDisplayName()} · " +
+                : $"{label} · {(occurrence.Scheduled > _services.Now ? "Upcoming" : occurrence.Status.ToDisplayName())} · " +
                   PrayerScheduleService.FormatTime(occurrence.Scheduled, _services.Settings.ClockFormat)
         };
 
@@ -473,6 +474,7 @@ public partial class HistoryView : UserControl, IPageView
 
     private Border BuildDayRow(Prayer prayer, PrayerOccurrence? occurrence, bool isFuture)
     {
+        isFuture |= occurrence?.Scheduled > _services.Now;
         var status = occurrence?.Status ?? PrayerStatus.Unknown;
         var border = new Border
         {
@@ -520,7 +522,7 @@ public partial class HistoryView : UserControl, IPageView
         });
         info.Children.Add(title);
 
-        var detail = occurrence is null
+        var detail = isFuture ? string.Empty : occurrence is null
             ? "Not recorded"
             : occurrence.Status switch
             {
@@ -528,7 +530,7 @@ public partial class HistoryView : UserControl, IPageView
                     "Confirmed at " + PrayerScheduleService.FormatTime(
                         confirmed.ToOffset(occurrence.Scheduled.Offset), _services.Settings.ClockFormat),
                 PrayerStatus.Missed => "Marked as missed",
-                PrayerStatus.Qaza => "Marked as qaza · will be made up later",
+                PrayerStatus.Qaza => QazaDetail(occurrence),
                 PrayerStatus.Pending => "Awaiting confirmation",
                 _ => "Not recorded — silence is never treated as missed"
             };
@@ -572,7 +574,7 @@ public partial class HistoryView : UserControl, IPageView
         grid.Children.Add(info);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(StatusPill(status));
+        right.Children.Add(StatusPill(status, isFuture));
 
         if (occurrence is not null && !isFuture)
         {
@@ -738,10 +740,10 @@ public partial class HistoryView : UserControl, IPageView
         var obligatory = records.Where(r => r.Prayer.IsObligatory()).ToList();
         var prayed = obligatory.Count(r => r.Status == PrayerStatus.Prayed);
         var qaza = obligatory.Count(r => r.Status == PrayerStatus.Qaza);
-        var resolved = obligatory.Count(r => r.Status.IsResolved());
-        var awaiting = obligatory.Count(r => r.Status.IsUnresolved());
+        var awaiting = obligatory.Count(r => r.IsUnresolved && r.Scheduled <= _services.Now);
+        var upcoming = obligatory.Count(r => r.IsUnresolved && r.Scheduled > _services.Now);
 
-        DetailStack.Children.Add(BuildSummaryStrip(prayed, qaza, resolved, awaiting));
+        DetailStack.Children.Add(BuildSummaryStrip(prayed, qaza, upcoming, awaiting));
         DetailStack.Children.Add(new Border
         {
             Height = 1,
@@ -774,7 +776,7 @@ public partial class HistoryView : UserControl, IPageView
         });
     }
 
-    private Border BuildSummaryStrip(int prayed, int qaza, int resolved, int awaiting)
+    private Border BuildSummaryStrip(int prayed, int qaza, int upcoming, int awaiting)
     {
         var border = new Border
         {
@@ -791,7 +793,7 @@ public partial class HistoryView : UserControl, IPageView
 
         AddSummaryCell(grid, 0, prayed.ToString(), "prayed", prayed == 5 ? "Success" : "TextPrimary");
         AddSummaryCell(grid, 1, qaza.ToString(), "qaza", qaza > 0 ? "Qaza" : "TextPrimary");
-        AddSummaryCell(grid, 2, resolved.ToString(), "recorded", "TextPrimary");
+        AddSummaryCell(grid, 2, upcoming.ToString(), "upcoming", "TextPrimary");
         AddSummaryCell(grid, 3, awaiting.ToString(), "awaiting", awaiting > 0 ? "Warning" : "TextPrimary");
 
         border.Child = grid;
@@ -822,6 +824,7 @@ public partial class HistoryView : UserControl, IPageView
 
     private Border BuildDetailRow(Prayer prayer, PrayerOccurrence? occurrence, bool isFuture)
     {
+        isFuture |= occurrence?.Scheduled > _services.Now;
         var status = occurrence?.Status ?? PrayerStatus.Unknown;
         var border = new Border
         {
@@ -869,13 +872,13 @@ public partial class HistoryView : UserControl, IPageView
         header.Children.Add(left);
 
         var right = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
-        right.Children.Add(StatusPill(status));
+        right.Children.Add(StatusPill(status, isFuture));
         Grid.SetColumn(right, 1);
         header.Children.Add(right);
 
         stack.Children.Add(header);
 
-        var detail = occurrence is null
+        var detail = isFuture ? string.Empty : occurrence is null
             ? "Waiting for an update. Not recorded is not the same as missed."
             : occurrence.Status switch
             {
@@ -886,7 +889,7 @@ public partial class HistoryView : UserControl, IPageView
                       (occurrence.IsRetroactive ? " · added retroactively" : string.Empty)
                     : "Prayed",
                 PrayerStatus.Missed => "Marked as missed by you" + (occurrence.IsRetroactive ? " · retroactively" : string.Empty),
-                PrayerStatus.Qaza => "Marked as qaza · to be made up later" +
+                PrayerStatus.Qaza => QazaDetail(occurrence) +
                                      (occurrence.IsRetroactive ? " · retroactively" : string.Empty),
                 PrayerStatus.Pending => "Awaiting your confirmation",
                 _ => "Not recorded. Silence is never treated as a missed prayer."
@@ -1078,7 +1081,11 @@ public partial class HistoryView : UserControl, IPageView
         return records;
     }
 
-    private Border StatusPill(PrayerStatus status)
+    private string QazaDetail(PrayerOccurrence occurrence) => occurrence.MadeUpAt is { } madeUp
+        ? $"Qaza · made up on {TimeZoneInfo.ConvertTime(madeUp, _services.Schedule.Zone):d MMM yyyy}"
+        : "Qaza · to be made up";
+
+    private Border StatusPill(PrayerStatus status, bool upcoming)
     {
         return new Border
         {
@@ -1088,7 +1095,7 @@ public partial class HistoryView : UserControl, IPageView
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = status.ToDisplayName(),
+                Text = upcoming ? "Upcoming" : status.ToDisplayName(),
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = StrongFor(status)

@@ -123,6 +123,17 @@
                             </StackPanel>
                         </RadioButton>
 
+                        <RadioButton x:Name="NavQaza" Style="{StaticResource NavItem}" GroupName="Nav"
+                                     Checked="Nav_Checked" Tag="qaza">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE81C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           FontSize="15" VerticalAlignment="Center"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                <TextBlock Text="Qaza tracker" Margin="12,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            </StackPanel>
+                        </RadioButton>
+
                         <RadioButton x:Name="NavStatistics" Style="{StaticResource NavItem}" GroupName="Nav"
                                      Checked="Nav_Checked" Tag="statistics">
                             <StackPanel Orientation="Horizontal">

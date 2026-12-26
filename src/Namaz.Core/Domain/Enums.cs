@@ -13,7 +13,7 @@ public enum PrayerStatus
 
     // 4 was the retired "Excused" status. It is deliberately not reused: rows written
     // by older builds still carry that value and are read back as Missed.
-    /// <summary>Missed on time and still owed: the user intends to make it up later.</summary>
+    /// <summary>Missed on time and set aside for make-up. Completion is tracked separately.</summary>
     Qaza = 5
 }
 

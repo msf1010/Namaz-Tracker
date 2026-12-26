@@ -8,6 +8,36 @@ public sealed class BackupAndTransferTests
 {
     private static readonly DateOnly Day = new(2026, 6, 1);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void QazaCompletionRoundTripsThroughExportAndImport(bool csv)
+    {
+        using var source = new TestDatabase();
+        using var destination = new TestDatabase();
+        var prayer = TestDatabase.Occurrence(Day, Prayer.Fajr,
+            new DateTimeOffset(2026, 6, 1, 5, 26, 0, TimeSpan.FromHours(5)));
+        source.Occurrences.InsertMissing(new[] { prayer });
+        source.Occurrences.UpdateStatus(prayer.Id, PrayerStatus.Qaza, ConfirmationSource.Manual, null, true);
+        var madeUp = prayer.Scheduled.AddDays(3);
+        source.Occurrences.SetMadeUpAt(prayer.Id, madeUp);
+        var exporter = new ExportService();
+        var importer = new ImportService(destination.Occurrences);
+        var path = Path.Combine(source.Directory, csv ? "records.csv" : "records.json");
+        if (csv)
+        {
+            exporter.ExportCsv(source.Occurrences.GetAll(), path);
+            importer.ImportCsv(path);
+        }
+        else
+        {
+            exporter.ExportJson(source.Occurrences.GetAll(), path);
+            importer.ImportJson(path);
+        }
+
+        Assert.Equal(madeUp, Assert.Single(destination.Occurrences.GetQaza()).MadeUpAt);
+    }
+
     [Fact]
     public void Backup_ProducesVerifiableCopyContainingData()
     {

@@ -32,7 +32,7 @@ public partial class FindRecordsDialog : Window
 
         StatusBox.Items.Add("Any status");
         StatusBox.Items.Add("Prayed");
-        StatusBox.Items.Add("Qaza (to make up)");
+        StatusBox.Items.Add("Qaza");
         StatusBox.Items.Add("Missed");
         StatusBox.Items.Add("Not recorded");
         StatusBox.Items.Add("Awaiting confirmation");
@@ -85,7 +85,9 @@ public partial class FindRecordsDialog : Window
             return;
         }
 
-        IEnumerable<PrayerOccurrence> query = _services.Occurrences.GetRange(from, to);
+        var now = _services.Now;
+        IEnumerable<PrayerOccurrence> query = _services.Occurrences.GetRange(from, to)
+            .Where(record => record.Scheduled <= now);
 
         if (PrayerBox.SelectedIndex > 0)
         {
